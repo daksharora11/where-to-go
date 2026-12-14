@@ -43,6 +43,18 @@ To run it on your own computer instead: install Node.js 20.9 or newer, copy `.en
 
 Each signed-in user gets 10 AI plans a day, and the whole app stops at 200.
 
+## Polls, updates, rare deals and the busy map
+
+Run `supabase/phase3.sql` once in the SQL Editor to turn on posting.
+
+- **Polls** last 12 hours, **updates** 6 hours, **deals** 3 days.
+- Daily limits per person: 3 polls, 10 updates, 5 deals. Links are blocked.
+- Anything reported by 3 people is hidden. To remove something yourself, delete the row in the Supabase Table Editor.
+- A deal counts as confirmed once 3 other people say they saw it. The "rare" cut-offs per store are in `lib/buzz.ts` and are judgement calls you can change.
+- The map uses free OpenFreeMap tiles (no key). Mall positions come from OpenStreetMap.
+
+Public posts are your responsibility as the app owner, so check them now and then.
+
 ## Before you launch
 
 - [ ] Check every venue in `venues-to-verify.csv` against its source. Fix or hide anything wrong on the Admin page.

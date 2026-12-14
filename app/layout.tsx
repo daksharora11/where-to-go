@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import Link from 'next/link';
 import { Nav } from '@/lib/ui';
 import { DEMO } from '@/lib/demo';
 import './globals.css';
@@ -10,7 +11,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en-CA">
       <head><link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" /></head>
-      <body><main>{DEMO && <p className="demo">Demo mode: anything marked Sample is made up.</p>}{children}</main><Nav /></body>
+      <body><main><Link className="me" href="/profile/">Profile</Link>{DEMO && <p className="demo">Demo mode: anything marked Sample is made up.</p>}{children}</main><Nav /></body>
     </html>
   );
 }

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { OUTLETS, sampleParties } from '@/lib/demo';
 import { useLive, lineText, PARKING, CROWD } from '@/lib/live';
 import { Meter, Tag } from '@/lib/live-ui';
+import { RareDeals } from '@/lib/deals-ui';
 import { useListings, useAdult } from '@/lib/supabase';
 import { Chips } from '@/lib/ui';
 
@@ -25,7 +26,10 @@ export default function LivePage() {
     <h1>Right now</h1>
     <Chips label="Tracking" options={['Shopping', 'Parties']} value={tab} onPick={setTab} />
     {live.ready === false && <p className="sub">Voting opens once the live database file is added (see README).</p>}
+    <Link className="btn" href="/map/">See the 3D busy map</Link>
     {tab === 'Shopping' && <>
+      <RareDeals />
+      <h2>Malls right now</h2>
       <Chips label="Sort by" options={['Least busy', 'Best deals']} value={sort} onPick={setSort} />
       {outlets.map((o) => { const l = live.get(`shop:${o.id}`); return (
         <Link className="card" key={o.id} href={`/spot/?id=shop:${o.id}`}>

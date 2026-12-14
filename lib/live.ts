@@ -46,4 +46,8 @@ export function useLive() {
   const get = (target: string): Live | null => real[target] ?? (mounted && DEMO ? sampleLive(target) : null);
   return { get, ready, reload };
 }
-export const ago = (iso: string | null) => (iso ? `${Math.max(1, Math.round((Date.now() - Date.parse(iso)) / 60000))} min ago` : '');
+export const ago = (iso: string | null) => {
+  if (!iso) return '';
+  const m = Math.max(1, Math.round((Date.now() - Date.parse(iso)) / 60000));
+  return m < 90 ? `${m} min ago` : `${Math.round(m / 60)} h ago`;
+};

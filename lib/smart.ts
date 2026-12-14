@@ -1,0 +1,145 @@
+// The recommendation engine. Runs in the browser, costs nothing, and can explain every choice.
+import { AREAS, travelMinutes, TRAVEL_COST, type Area, type Listing, type Score } from './planner';
+import { OUTLETS, sampleParties, DEMO, seeded } from './demo';
+import { CROWD, type Live } from './live';
+
+export type Kind = 'food' | 'dessert' | 'activity' | 'outdoor' | 'night' | 'shop' | 'party';
+export type Option = {
+  id: string; name: string; city: string; kind: Kind; moods: string[]; goodFor: string[]; price: number; priceKnown: boolean;
+  indoor: boolean; adult: boolean; times: Time[]; crowd: number | null; crowdSample: boolean; rating: number | null; ratingSample: boolean; href: string; talk: boolean;
+};
+export type Time = 'Afternoon' | 'Evening' | 'Late night';
+export type Ask = {
+  area: Area; who: 'Solo' | 'Date' | 'Friends' | 'Family'; wants: Kind[]; mood: string; budget: number; go: string; time: Time;
+  stops: number; crowdWish: 'Any' | 'Quiet' | 'Buzzing'; indoorOnly: boolean; noDrinking: boolean; adult: boolean; avoid: Kind[];
+};
+export type Stop = Option & { why: string[]; at: string };
+export type Plan = { title: string; note: string; stops: Stop[]; total: number };
+
+const DRIVE_EXTRA: Record<string, number[]> = { 'Halton Hills': [25, 30, 50, 40] };
+export const minutes = (from: Area | string, to: string, go: string) => {
+  const extra = DRIVE_EXTRA[to] ?? DRIVE_EXTRA[from];
+  if (!extra) return travelMinutes(from as Area, to as Area, go);
+  const other = DRIVE_EXTRA[to] ? from : to;
+  return (other === 'Halton Hills' ? 10 : extra[AREAS.indexOf(other as Area)]) * (go === 'Transit' ? 2 : 1);
+};
+
+const KIND_BY_NAME: [RegExp, Kind][] = [[/demetres/i, 'dessert'], [/park$|distillery/i, 'outdoor']];
+const kindOf = (l: Listing): Kind =>
+  KIND_BY_NAME.find(([re]) => re.test(l.name))?.[1] ?? (l.type === 'Food' ? 'food' : l.type === 'Night out' ? 'night' : l.type === 'Shop' ? 'shop' : 'activity');
+const GUESS: Record<Kind, number> = { food: 28, dessert: 18, activity: 30, outdoor: 10, night: 35, shop: 30, party: 25 };
+const TIMES: Record<Kind, Time[]> = { food: ['Afternoon', 'Evening', 'Late night'], dessert: ['Afternoon', 'Evening', 'Late night'], activity: ['Afternoon', 'Evening'],
+  outdoor: ['Afternoon', 'Evening'], night: ['Evening', 'Late night'], shop: ['Afternoon', 'Evening'], party: ['Late night', 'Evening'] };
+const HOUR: Record<Time, number> = { Afternoon: 14, Evening: 18, 'Late night': 22 };
+
+export function buildOptions(listings: Listing[], scores: Record<string, Score>, live: (t: string) => Live | null): Option[] {
+  const today = new Date().toLocaleDateString('en-CA');
+  const rating = (id: string, real: number | null | undefined) => {
+    if (real != null) return { rating: real, ratingSample: false };
+    return DEMO ? { rating: Math.round((3.4 + seeded(id)() * 1.5) * 10) / 10, ratingSample: true } : { rating: null, ratingSample: false };
+  };
+  const crowdOf = (target: string) => { const l = live(target); return { crowd: l?.crowd ?? null, crowdSample: !!l?.sample }; };
+  const places = listings.filter((l) => l.status === 'live' && (!l.event_date || l.event_date === today)).map((l): Option => {
+    const kind = l.kind === 'event' ? 'party' : kindOf(l);
+    return { id: l.id, name: l.name, city: l.city, kind, moods: l.moods, goodFor: l.good_for, price: l.price_from ?? GUESS[kind], priceKnown: l.price_from !== null,
+      indoor: l.indoor, adult: l.adult_only || kind === 'party', times: TIMES[kind], ...rating(l.id, scores[l.id]?.score),
+      ...(l.kind === 'event' ? crowdOf(`party:${l.id}`) : { crowd: null, crowdSample: false }),
+      href: l.kind === 'event' ? `/spot/?id=party:${l.id}` : `/place/?id=${l.id}`, talk: ['food', 'dessert', 'outdoor'].includes(kind) || /cafe|snakes|pottery/i.test(l.name) };
+  });
+  const malls = OUTLETS.map((o): Option => ({ id: `shop:${o.id}`, name: o.name, city: o.city, kind: 'shop', moods: o.id === 'yorkdale' ? ['Fancy', 'New'] : ['Chill', 'New'], goodFor: ['Solo', 'Friends', 'Family', 'Date'],
+    price: 40, priceKnown: false, indoor: o.indoor, adult: false, times: TIMES.shop, ...crowdOf(`shop:${o.id}`), rating: null, ratingSample: false, href: `/spot/?id=shop:${o.id}`, talk: true }));
+  const parties = sampleParties().filter((p) => p.date === today).map((p): Option => ({ id: `party:${p.id}`, name: p.name, city: p.city, kind: 'party', moods: [p.vibe], goodFor: ['Friends', 'Date', 'Solo'],
+    price: p.price, priceKnown: true, indoor: true, adult: true, times: TIMES.party, ...crowdOf(`party:${p.id}`), rating: null, ratingSample: false, href: `/spot/?id=party:${p.id}`, talk: false }));
+  return [...places, ...malls, ...parties];
+}
+
+/** Pulls wishes out of a free-text request. Unknown words are ignored. */
+export function readRequest(text: string): Partial<Ask> {
+  const t = text.toLowerCase(), out: Partial<Ask> = {};
+  // Whole words only, so "busy" is not read as "bus" and "great" is not read as "eat".
+  const has = (re: RegExp) => new RegExp(`\\b(?:${re.source})\\b`).test(t);
+  const money = t.match(/\$\s?(\d{2,3})|\b(?:under|below|max)\s+(\d{2,3})\b/);
+  if (money) out.budget = Number(money[1] ?? money[2]); else if (has(/cheap|broke|on a budget|student/)) out.budget = 40; else if (has(/splurge|fancy|anniversary|treat/)) out.budget = 150;
+  const area = AREAS.find((a) => t.includes(a.toLowerCase())); if (area) out.area = area;
+  if (has(/date|girlfriend|boyfriend|partner|anniversary/)) out.who = 'Date'; else if (has(/friends|boys|girls|group|crew/)) out.who = 'Friends'; else if (has(/family|parents|kids|mom|dad/)) out.who = 'Family'; else if (has(/solo|alone|by myself/)) out.who = 'Solo';
+  const wants: Kind[] = [], avoid: Kind[] = [];
+  const want = (re: RegExp, k: Kind) => { if (!has(re)) return; (new RegExp(`\\b(?:no|not|without|skip|hate)\\s+(?:a |the |any )?(?:${re.source})\\b`).test(t) ? avoid : wants).push(k); };
+  want(/food|eat|eating|dinner|lunch|hungry/, 'food'); want(/desserts?|sweets?|ice cream|cake/, 'dessert'); want(/bowling|escape room|axe|games?|activity|arcade|golf|pottery/, 'activity');
+  want(/walk|outdoors?|outside|park/, 'outdoor'); want(/bars?|drinks?|karaoke|night out/, 'night'); want(/shop|shopping|mall|outlets?|sales?/, 'shop'); want(/party|parties|club|clubbing|dance|dancing|dj/, 'party');
+  if (wants.length) out.wants = wants; if (avoid.length) out.avoid = avoid;
+  if (has(/chill|relaxed|relaxing|low.?key|calm/)) out.mood = 'Chill'; else if (has(/hype|turn up|wild|high energy|lit/)) out.mood = 'Hype'; else if (has(/fancy|classy|dress up|romantic/)) out.mood = 'Fancy'; else if (has(/new|different|unique|bored/)) out.mood = 'New';
+  if (has(/quiet|not (?:too )?(?:busy|crowded)|avoid(?:ing)? crowds|talk/)) out.crowdWish = 'Quiet'; else if (has(/busy|packed|lively|buzzing/)) out.crowdWish = 'Buzzing';
+  if (has(/indoors?|inside|cold|snow|snowing|rain|raining/)) out.indoorOnly = true;
+  if (has(/no (?:drinking|alcohol|bars)|sober|don'?t drink/)) out.noDrinking = true;
+  if (has(/after midnight|late night/)) out.time = 'Late night'; else if (has(/afternoon|daytime|lunch/)) out.time = 'Afternoon'; else if (has(/evening|dinner|tonight/)) out.time = 'Evening';
+  if (has(/transit|bus|subway|no car/)) out.go = 'Transit'; else if (has(/uber|lyft|rideshare|taxi/)) out.go = 'Rideshare';
+  if (has(/quick|one (?:thing|place)/)) out.stops = 1; else if (has(/whole (?:day|night)|all (?:day|night)/)) out.stops = 3;
+  return out;
+}
+
+export function allowed(o: Option, a: Ask) {
+  return (a.adult || !o.adult) && (!a.indoorOnly || o.indoor) && (!a.noDrinking || (o.kind !== 'night' && o.kind !== 'party')) && !a.avoid.includes(o.kind) &&
+    o.times.includes(a.time) && (a.go !== 'Walk' || o.city === a.area) && minutes(a.area, o.city, a.go) <= (a.go === 'Transit' ? 80 : 45) &&
+    o.price <= a.budget - (TRAVEL_COST[a.go] ?? 0);
+}
+
+export function score(o: Option, a: Ask, liked: Record<string, number>) {
+  const why: string[] = [];
+  let s = 0;
+  if (a.wants.includes(o.kind)) { s += 6; why.push(`You asked for ${o.kind === 'night' ? 'a night out' : o.kind === 'shop' ? 'shopping' : o.kind === 'outdoor' ? 'time outside' : o.kind}`); }
+  if (o.moods.includes(a.mood)) { s += 3; why.push(`${a.mood} mood`); }
+  if (o.goodFor.includes(a.who)) { s += 2; why.push(a.who === 'Solo' ? 'Fine to do alone' : `Works for ${a.who === 'Date' ? 'a date' : a.who.toLowerCase()}`); }
+  else s -= 2;
+  if (a.who === 'Date' && o.talk) { s += 1; why.push('Easy to talk'); }
+  if (o.crowd !== null && a.crowdWish !== 'Any') {
+    const good = a.crowdWish === 'Quiet' ? o.crowd <= 2.5 : o.crowd >= 3;
+    s += good ? 3 : -3;
+    if (good) why.push(`${CROWD[Math.round(o.crowd)]} right now${o.crowdSample ? ' (sample)' : ''}`);
+  }
+  if (o.rating !== null) { s += (o.rating - 3) * (o.ratingSample ? 0.4 : 1.5); if (!o.ratingSample && o.rating >= 4) why.push(`Rated ${o.rating}`); }
+  const mins = minutes(a.area, o.city, a.go);
+  s -= mins / 15;
+  if (mins <= 20 * (a.go === 'Transit' ? 2 : 1)) why.push(`About ${mins} min away`);
+  s += Math.max(-3, Math.min(3, liked[o.kind] ?? 0));
+  return { s, why };
+}
+
+const ORDER: Kind[] = ['shop', 'outdoor', 'activity', 'food', 'dessert', 'night', 'party'];
+const clock = (h: number) => { const m = Math.round((h % 1) * 60 / 15) * 15; const hh = Math.floor(h) + (m === 60 ? 1 : 0); return `${hh % 12 || 12}:${String(m % 60).padStart(2, '0')} ${hh % 24 < 12 ? 'AM' : 'PM'}`; };
+
+export function finish(picks: (Option & { why: string[] })[], a: Ask, title: string, note: string): Plan {
+  let h = HOUR[a.time];
+  const stops = picks.map((p, i) => { if (i) h += 1.5 + minutes(picks[i - 1].city, p.city, a.go) / 60; return { ...p, at: clock(h) }; });
+  return { title, note, stops, total: Math.round(picks.reduce((n, p) => n + p.price, 0) + (TRAVEL_COST[a.go] ?? 0)) };
+}
+
+/** Three different plans: best fit, lightest on the wallet, and something off your usual path. */
+export function makePlans(options: Option[], a: Ask, liked: Record<string, number> = {}, skip: string[] = []): Plan[] {
+  const cap = a.budget - (TRAVEL_COST[a.go] ?? 0);
+  const ranked = options.filter((o) => allowed(o, a) && !skip.includes(o.id)).map((o) => ({ ...o, ...score(o, a, liked) })).sort((x, y) => y.s - x.s || x.name.localeCompare(y.name));
+  const used = new Set<string>();
+  const assemble = (order: typeof ranked) => {
+    const picks: typeof ranked = [];
+    let spent = 0;
+    const fits = (o: (typeof ranked)[number]) => !picks.includes(o) && spent + o.price <= cap && !picks.some((p) => p.kind === o.kind) &&
+      picks.every((p) => minutes(p.city, o.city, a.go) <= (a.go === 'Transit' ? 50 : 30));
+    const take = (o: (typeof ranked)[number] | undefined) => { if (o && picks.length < a.stops) { picks.push(o); spent += o.price; } };
+    for (const k of a.wants) take(order.find((o) => o.kind === k && fits(o))); // cover what was asked for first
+    for (const o of order) if (fits(o)) take(o);
+    return picks.sort((x, y) => ORDER.indexOf(x.kind) - ORDER.indexOf(y.kind));
+  };
+  const plans: Plan[] = [];
+  const add = (order: typeof ranked, title: string, note: string) => {
+    const picks = assemble(order);
+    const key = picks.map((p) => p.id).sort().join();
+    if (!picks.length || used.has(key)) return;
+    used.add(key);
+    const missing = a.wants.filter((k) => !picks.some((p) => p.kind === k));
+    plans.push(finish(picks, a, title, missing.length ? `${note} No ${missing.map((k) => (k === 'night' ? 'night out' : k)).join(' or ')} fits alongside these within your time, budget and distance.` : note));
+  };
+  add(ranked, 'Best match', 'Highest fit for your answers.');
+  const first = new Set(plans[0]?.stops.map((s) => s.id));
+  add([...ranked].filter((o) => o.s > -1).sort((x, y) => x.price - y.price || y.s - x.s), 'Easy on the wallet', 'Keeps the spend low.');
+  add([...ranked].sort((x, y) => Number(first.has(x.id)) - Number(first.has(y.id)) || y.s - x.s), 'Something different', 'Skips your top picks for a change.');
+  return plans;
+}

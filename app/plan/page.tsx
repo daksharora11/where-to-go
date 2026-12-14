@@ -1,60 +1,104 @@
 'use client';
 import Link from 'next/link';
-import { useState } from 'react';
-import { useListings, useAdult } from '@/lib/supabase';
-import { AREAS, buildPlan, candidates, cost, swapStop, travelMinutes, TRAVEL_COST, type Answers, type Listing } from '@/lib/planner';
-import { Chips, price } from '@/lib/ui';
+import { useEffect, useState } from 'react';
+import { db, useListings, useUser, useAdult } from '@/lib/supabase';
+import { AREAS } from '@/lib/planner';
+import { useLive } from '@/lib/live';
+import { allowed, buildOptions, finish, makePlans, minutes, readRequest, type Ask, type Kind, type Plan } from '@/lib/smart';
+import { Chips } from '@/lib/ui';
 
-const BUDGETS: Record<string, number> = { 'Under $40': 40, '$40 to $70': 70, '$70 to $100': 100, '$100+': 250 };
+const BUDGETS: Record<string, number> = { $30: 30, $60: 60, $100: 100, 'No limit': 400 };
+const WANTS: [Kind, string][] = [['food', 'Food'], ['dessert', 'Dessert'], ['activity', 'Activity'], ['outdoor', 'Outdoors'], ['shop', 'Shopping'], ['night', 'Night out'], ['party', 'Party']];
+const IDEAS = ['Chill date under $80, not too crowded', 'Hype night with friends, then dessert', 'Something new in Brampton, no drinking'];
 
-export default function Plan() {
-  const { list, scores, loading, error } = useListings();
+export default function PlanPage() {
+  const { list, scores, loading } = useListings();
+  const live = useLive();
+  const user = useUser();
   const [adult] = useAdult();
-  const [f, setF] = useState({ area: 'Brampton', who: 'Date', type: 'Activity', mood: 'Chill', budget: '$40 to $70', go: 'Car' });
-  const [badWeather, setBad] = useState(false);
-  const [stops, setStops] = useState<Listing[] | null>(null);
+  const [text, setText] = useState('');
+  const [f, setF] = useState<Omit<Ask, 'adult' | 'avoid' | 'budget'> & { budget: string }>({ area: 'Brampton', who: 'Date', wants: [], mood: 'Chill', budget: '$100', go: 'Car', time: 'Evening', stops: 2, crowdWish: 'Any', indoorOnly: false, noDrinking: false });
+  const [result, setResult] = useState<{ plans: Plan[]; ask: Ask; ai: boolean } | null>(null);
+  const [tab, setTab] = useState(0);
+  const [liked, setLiked] = useState<Record<string, number>>({});
   const [skipped, setSkipped] = useState<string[]>([]);
   const [msg, setMsg] = useState('');
-  const a: Answers = { ...f, area: f.area as Answers['area'], type: f.type as Answers['type'], budget: BUDGETS[f.budget], badWeather, adult };
-  const pool = candidates(list, a, scores);
-  const pick = (k: string) => (v: string) => { setF({ ...f, [k]: v }); setStops(null); };
-  const build = () => { setStops(buildPlan(pool, a)); setSkipped([]); setMsg(''); };
-  function swap(i: number) {
-    const next = swapStop(pool, stops!, i, a, skipped);
-    if (!next) return setMsg('No other place fits that slot.');
-    setSkipped([...skipped, stops![i].id]); setStops(stops!.map((s, k) => (k === i ? next : s))); setMsg('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { try { setLiked(JSON.parse(localStorage.getItem('liked') ?? '{}')); } catch {} }, []);
+  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF({ ...f, [k]: v });
+  const options = () => buildOptions(list, scores, live.get);
+
+  // Words typed in the box override the buttons.
+  function makeAsk(): Ask {
+    const read = readRequest(text);
+    return { ...f, budget: BUDGETS[f.budget], avoid: [], adult, ...read };
   }
-  const total = (stops ?? []).reduce((n, s) => n + cost(s), 0) + TRAVEL_COST[f.go];
-  const text = () => `My plan\n${stops!.map((s, i) => `${i + 1}. ${s.name}, ${s.address}, ${s.city}`).join('\n')}`;
+  function show(ask: Ask, skip: string[], likes = liked) {
+    const plans = makePlans(options(), ask, likes, skip);
+    setResult({ plans, ask, ai: false }); setTab(0);
+  }
+  async function askAI() {
+    const ask = makeAsk();
+    const pool = options().filter((o) => allowed(o, ask));
+    const base = makePlans(pool, ask, liked);
+    setBusy(true); setMsg('');
+    const { data, error } = await db.functions.invoke('plan', { body: { request: text, answers: ask,
+      options: pool.slice(0, 25).map((o) => ({ id: o.id, name: o.name, city: o.city, kind: o.kind, price: o.price, travelMin: minutes(ask.area, o.city, ask.go), moods: o.moods, crowd: o.crowd })) } });
+    setBusy(false);
+    // Only accept stops that exist, pass the rules and fit the budget.
+    const picks = (data?.stops ?? []).flatMap((s: { id: string; why: string }) => { const o = pool.find((p) => p.id === s.id); return o ? [{ ...o, why: [String(s.why)] }] : []; }).slice(0, 3);
+    const plan = picks.length ? finish(picks, ask, `AI: ${String(data.title).slice(0, 60)}`, String(data.note).slice(0, 200)) : null;
+    if (error || !plan || plan.total > ask.budget) { setResult({ plans: base, ask, ai: false }); setTab(0); setMsg('AI is not available right now, so these come from the built-in matcher.'); return; }
+    setResult({ plans: [plan, ...base.slice(0, 2)], ask, ai: true }); setTab(0);
+  }
+  function rate(kind: Kind, d: number) {
+    const next = { ...liked, [kind]: (liked[kind] ?? 0) + d };
+    setLiked(next); try { localStorage.setItem('liked', JSON.stringify(next)); } catch {}
+    setMsg(d > 0 ? 'Noted. More like that next time.' : 'Noted. Less of that next time.');
+  }
+  function swap(id: string) { const s = [...skipped, id]; setSkipped(s); show(result!.ask, s); }
 
-  if (stops) return (<>
-    <button className="ghost" onClick={() => setStops(null)}>&larr; Change answers</button>
-    <h1>{stops.length ? 'Your plan' : 'No match yet'}</h1>
-    {!stops.length && <p>Nothing fits those answers. Try a higher budget or another way of getting there.</p>}
-    {stops.length > 0 && <p className="sub">About ${Math.round(total)} each, including a ${TRAVEL_COST[f.go]} travel estimate</p>}
-    {stops.map((s, i) => <div key={s.id} className="box">
-      {i > 0 && <span className="sub">About {travelMinutes(stops[i - 1].city, s.city, f.go)} min from the last stop (estimate)</span>}
-      <Link href={`/place/?id=${s.id}`}><span className="big name">{i + 1}. {s.name}</span></Link>
-      <span>{s.city} · {s.price_from === null ? `Price not listed, budgeted at $${cost(s)}` : price(s)}</span>
-      <button className="ghost" onClick={() => swap(i)}>Swap this stop</button></div>)}
-    {stops.length > 0 && <div className="block cyan"><b>Why this plan</b>
-      <span>Matched on {f.mood.toLowerCase()} mood, {f.who.toLowerCase()} company and {f.type.toLowerCase()}, starting from {f.area}.{badWeather ? ' Indoor places only.' : ''}</span>
-      <span>Check hours and prices with each place before you go.</span></div>}
-    {stops.length > 0 && <div className="box"><b>Backup</b><span>{pool.find((p) => !stops.includes(p))?.name ?? 'No other place fits these answers'}</span></div>}
-    {msg && <p role="status">{msg}</p>}
-    {stops.length > 0 && <button className="btn" onClick={() => navigator.clipboard.writeText(text()).then(() => setMsg('Copied.'), () => setMsg('Could not copy.'))}>Copy to share</button>}
-  </>);
+  if (result) {
+    const plan = result.plans[Math.min(tab, result.plans.length - 1)];
+    return (<>
+      <button className="ghost" onClick={() => { setResult(null); setSkipped([]); setMsg(''); }}>&larr; Change answers</button>
+      {!plan ? <><h1>No match yet</h1><p>Try a higher budget, another time of day or a different way of getting there.</p></> : <>
+        <div className="chips">{result.plans.map((p, i) => <button key={p.title} className={`chip ${i === tab ? 'on' : ''}`} aria-pressed={i === tab} onClick={() => setTab(i)}>{p.title}</button>)}</div>
+        <h1 style={{ fontSize: 34 }}>{plan.title}</h1>
+        <p className="sub">{plan.note} About ${plan.total} each including travel.</p>
+        {plan.stops.map((s, i) => <div key={s.id} className="box">
+          {i > 0 && <span className="sub">About {minutes(plan.stops[i - 1].city, s.city, result.ask.go)} min from the last stop</span>}
+          <Link href={s.href}><span className="big name">{s.at} · {s.name}</span></Link>
+          <span>{s.city} · {s.priceKnown ? (s.price === 0 ? 'Free' : `from $${s.price}`) : `about $${s.price} (estimate)`}</span>
+          <span className="sub">{s.why.slice(0, 3).join(' · ')}</span>
+          <div className="chips"><button className="chip" onClick={() => swap(s.id)}>Swap</button><button className="chip" onClick={() => rate(s.kind, 1)}>More like this</button><button className="chip" onClick={() => rate(s.kind, -1)}>Less</button></div>
+        </div>)}
+        {msg && <p role="status">{msg}</p>}
+        <button className="btn" onClick={() => navigator.clipboard.writeText(`My plan\n${plan.stops.map((s) => `${s.at} ${s.name}, ${s.city}`).join('\n')}`).then(() => setMsg('Copied.'), () => setMsg('Could not copy.'))}>Copy to share</button>
+        <p className="sub">Times and travel are estimates. Check hours and prices before you go.</p>
+      </>}
+    </>);
+  }
 
+  const read = readRequest(text);
   return (<>
     <h1>Plan my hangout</h1>
-    <Chips label="Starting from" options={AREAS} value={f.area} onPick={pick('area')} />
-    <Chips label="With" options={['Solo', 'Date', 'Friends', 'Family']} value={f.who} onPick={pick('who')} />
-    <Chips label="Doing" options={['Food', 'Activity', 'Night out', 'Shop']} value={f.type} onPick={pick('type')} />
-    <Chips label="Mood" options={['Chill', 'Hype', 'Fancy', 'New']} value={f.mood} onPick={pick('mood')} />
-    <Chips label="Budget each" options={Object.keys(BUDGETS)} value={f.budget} onPick={pick('budget')} />
-    <Chips label="Getting there" options={['Car', 'Transit', 'Rideshare', 'Walk']} value={f.go} onPick={pick('go')} />
-    <label className="check"><input type="checkbox" checked={badWeather} onChange={(e) => setBad(e.target.checked)} />Rain, snow or very cold: keep it indoors</label>
-    {error && <p role="alert">{error}</p>}
-    <button className="btn" disabled={loading || !!error} onClick={build}>Build my plan</button>
+    <label>Say it in your words<textarea rows={2} maxLength={300} value={text} placeholder="Chill date under $80, not too crowded" onChange={(e) => setText(e.target.value)} /></label>
+    <div className="chips">{IDEAS.map((i) => <button key={i} className="chip" onClick={() => setText(i)}>{i}</button>)}</div>
+    {Object.keys(read).length > 0 && <p className="sub">Picked up: {Object.values(read).flat().map((v) => (typeof v === 'boolean' ? '' : typeof v === 'number' ? (v > 3 ? `$${v}` : `${v} stops`) : v)).filter(Boolean).join(', ') || 'your extra limits'}</p>}
+    <Chips label="Starting from" options={AREAS} value={f.area} onPick={(v) => set('area', v as Ask['area'])} />
+    <Chips label="With" options={['Solo', 'Date', 'Friends', 'Family']} value={f.who} onPick={(v) => set('who', v as Ask['who'])} />
+    <fieldset><legend>Feel like (pick any)</legend><div className="chips">{WANTS.map(([k, t]) => <button key={k} className={`chip ${f.wants.includes(k) ? 'on' : ''}`} aria-pressed={f.wants.includes(k)} onClick={() => set('wants', f.wants.includes(k) ? f.wants.filter((x) => x !== k) : [...f.wants, k])}>{t}</button>)}</div></fieldset>
+    <Chips label="Mood" options={['Chill', 'Hype', 'Fancy', 'New']} value={f.mood} onPick={(v) => set('mood', v)} />
+    <Chips label="Budget each" options={Object.keys(BUDGETS)} value={f.budget} onPick={(v) => set('budget', v)} />
+    <Chips label="When" options={['Afternoon', 'Evening', 'Late night']} value={f.time} onPick={(v) => set('time', v as Ask['time'])} />
+    <Chips label="How many stops" options={['1', '2', '3']} value={String(f.stops)} onPick={(v) => set('stops', Number(v))} />
+    <Chips label="Crowd" options={['Any', 'Quiet', 'Buzzing']} value={f.crowdWish} onPick={(v) => set('crowdWish', v as Ask['crowdWish'])} />
+    <Chips label="Getting there" options={['Car', 'Transit', 'Rideshare', 'Walk']} value={f.go} onPick={(v) => set('go', v)} />
+    <label className="check"><input type="checkbox" checked={f.indoorOnly} onChange={(e) => set('indoorOnly', e.target.checked)} />Indoors only</label>
+    <label className="check"><input type="checkbox" checked={f.noDrinking} onChange={(e) => set('noDrinking', e.target.checked)} />No bars or parties</label>
+    <button className="btn" disabled={loading} onClick={() => { setSkipped([]); setMsg(''); show(makeAsk(), []); }}>Show me plans</button>
+    {user ? <button className="ghost" disabled={busy || loading} onClick={askAI}>{busy ? 'Thinking...' : 'Ask AI (10 a day)'}</button> : <p className="sub"><Link href="/signin/"><u>Sign in</u></Link> to also try the AI planner.</p>}
+    {!adult && <p className="sub">Parties show up once you confirm you are 19+ in Profile.</p>}
   </>);
 }

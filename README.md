@@ -30,6 +30,19 @@ GitHub Pages is fine for testing, but GitHub does not allow it to run an online 
 
 To run it on your own computer instead: install Node.js 20.9 or newer, copy `.env.example` to `.env.local`, fill it in, then run `npm install` and `npm run dev`.
 
+## Live tracker, sample data and AI
+
+**Turn on live voting.** Run `supabase/phase2.sql` once in the SQL Editor. Reports count for one hour, one per person per place every 15 minutes, and nobody can see who voted.
+
+**Sample data.** Parties, outlet conditions, price ranges and some comments are invented and marked "Sample". Mall names are real, the figures are not. Real reports replace sample numbers. Before you share the app publicly, add a GitHub variable `NEXT_PUBLIC_DEMO` with the value `off` and run the publish workflow again. While sample data is on, the site asks search engines not to list it.
+
+**Real AI planner (optional, costs money).** The built-in matcher needs nothing. For the "Ask AI" button:
+1. Create an API key at console.anthropic.com and set a spending limit there.
+2. In Supabase open **Edge Functions**, create a function named `plan`, paste `supabase/functions/plan/index.ts`, and deploy.
+3. Add the secret `ANTHROPIC_API_KEY`. Never put it in GitHub or the app.
+
+Each signed-in user gets 10 AI plans a day, and the whole app stops at 200.
+
 ## Before you launch
 
 - [ ] Check every venue in `venues-to-verify.csv` against its source. Fix or hide anything wrong on the Admin page.
@@ -46,6 +59,6 @@ To run it on your own computer instead: install Node.js 20.9 or newer, copy `.en
 - Where a venue has no listed price, the planner budgets a guess and says so.
 - The 19+ check is self-declared. It is not identity verification.
 - Mood and "good for" tags on the starter venues are my judgment calls. Edit them freely.
-- There are no events yet. Add them on the Admin page with a date.
+- Real events can be added on the Admin page with a date. They get the same live voting.
 
-Not in Phase 1: sales and mall pages, saved plans, personalisation, live crowd and parking reports, AI planner.
+Not built yet: saved plans, push alerts, party ideas board, venue profiles, password reset.

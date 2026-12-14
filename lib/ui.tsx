@@ -5,7 +5,7 @@ import type { Listing, Score } from './planner';
 
 export function Nav() {
   const p = usePathname();
-  const tabs = [['/', 'Tonight'], ['/explore/', 'Explore'], ['/rate/', 'Rate'], ['/profile/', 'Profile']];
+  const tabs = [['/', 'Tonight'], ['/live/', 'Live'], ['/explore/', 'Explore'], ['/plan/', 'Plan'], ['/profile/', 'Profile']];
   return <nav aria-label="Main">{tabs.map(([h, t]) => <Link key={h} href={h} className={p.replace(/\/?$/, '/') === h ? 'on' : ''}>{t}</Link>)}</nav>;
 }
 export const price = (l: Listing) => (l.price_from === null ? 'Price not listed' : l.price_from === 0 ? 'Free' : `From $${l.price_from}`);

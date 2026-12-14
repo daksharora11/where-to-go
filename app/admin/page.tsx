@@ -4,7 +4,7 @@ import { db, useUser } from '@/lib/supabase';
 import { AREAS, type Listing } from '@/lib/planner';
 
 const BLANK = { id: '', kind: 'place', name: '', city: 'Brampton', address: '', type: 'Activity', moods: [] as string[], good_for: [] as string[],
-  price_from: '', price_note: '', indoor: true, adult_only: false, event_date: '', occasion: '', source_url: '', status: 'live' };
+  price_from: '', price_note: '', indoor: true, adult_only: false, event_date: '', occasion: '', lineup: '', source_url: '', status: 'live' };
 
 export default function Admin() {
   const user = useUser();
@@ -29,15 +29,15 @@ export default function Admin() {
   const toggle = (k: 'moods' | 'good_for', v: string) => set(k, f[k].includes(v) ? f[k].filter((x) => x !== v) : [...f[k], v]);
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    const { id, ...rest } = f;
-    const row = { ...rest, price_from: f.price_from === '' ? null : Number(f.price_from), event_date: f.event_date || null, occasion: f.occasion || null,
+    const { id, lineup, ...rest } = f;
+    const row = { ...rest, ...(f.kind === 'event' && lineup ? { lineup } : {}), price_from: f.price_from === '' ? null : Number(f.price_from), event_date: f.event_date || null, occasion: f.occasion || null,
       checked_on: new Date().toLocaleDateString('en-CA') };
     const { error } = id ? await db.from('listings').update(row).eq('id', id) : await db.from('listings').insert(row);
     setMsg(error ? `Not saved: ${error.message}` : 'Saved.');
     if (!error) { setF(BLANK); load(); }
   }
-  const edit = (l: Listing) => { setF({ ...BLANK, ...l, price_from: l.price_from === null ? '' : String(l.price_from), event_date: l.event_date ?? '', occasion: l.occasion ?? '' }); scrollTo(0, 0); };
-  const text = (k: 'name' | 'address' | 'price_from' | 'price_note' | 'occasion' | 'source_url' | 'event_date', label: string, type = 'text', required = false) =>
+  const edit = (l: Listing) => { setF({ ...BLANK, ...l, price_from: l.price_from === null ? '' : String(l.price_from), event_date: l.event_date ?? '', occasion: l.occasion ?? '', lineup: l.lineup ?? '' }); scrollTo(0, 0); };
+  const text = (k: 'name' | 'address' | 'price_from' | 'price_note' | 'occasion' | 'lineup' | 'source_url' | 'event_date', label: string, type = 'text', required = false) =>
     <label>{label}<input type={type} step="0.01" required={required} value={f[k]} onChange={(e) => set(k, e.target.value)} /></label>;
   const select = (k: 'kind' | 'city' | 'type' | 'status', label: string, options: readonly string[]) =>
     <label>{label}<select value={f[k]} onChange={(e) => set(k, e.target.value)}>{options.map((o) => <option key={o}>{o}</option>)}</select></label>;
@@ -50,7 +50,7 @@ export default function Admin() {
         {(k === 'moods' ? ['Chill', 'Hype', 'Fancy', 'New'] : ['Solo', 'Date', 'Friends', 'Family']).map((o) =>
           <button type="button" key={o} className={`chip ${f[k].includes(o) ? 'on' : ''}`} aria-pressed={f[k].includes(o)} onClick={() => toggle(k, o)}>{o}</button>)}</div></fieldset>)}
       {text('price_from', 'Price from ($, leave empty if unknown)', 'number')}{text('price_note', 'Price note')}
-      {f.kind === 'event' && <>{text('event_date', 'Date', 'date', true)}{text('occasion', 'Occasion')}</>}
+      {f.kind === 'event' && <>{text('event_date', 'Date', 'date', true)}{text('occasion', 'Occasion or music')}{text('lineup', 'Lineup (needs phase2.sql)')}</>}
       {text('source_url', 'Source link (https)', 'url')}
       <label className="check"><input type="checkbox" checked={f.indoor} onChange={(e) => set('indoor', e.target.checked)} />Indoors</label>
       <label className="check"><input type="checkbox" checked={f.adult_only} onChange={(e) => set('adult_only', e.target.checked)} />19+ only</label>

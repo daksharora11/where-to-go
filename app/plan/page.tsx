@@ -6,6 +6,8 @@ import { AREAS } from '@/lib/planner';
 import { useLive } from '@/lib/live';
 import { allowed, buildOptions, finish, makePlans, minutes, readRequest, type Ask, type Kind, type Plan } from '@/lib/smart';
 import { Chips } from '@/lib/ui';
+import { useWeather } from '@/lib/weather';
+import { Share } from '@/lib/share';
 
 const BUDGETS: Record<string, number> = { $30: 30, $60: 60, $100: 100, 'No limit': 400 };
 const WANTS: [Kind, string][] = [['food', 'Food'], ['dessert', 'Dessert'], ['activity', 'Activity'], ['outdoor', 'Outdoors'], ['shop', 'Shopping'], ['night', 'Night out'], ['party', 'Party']];
@@ -24,7 +26,12 @@ export default function PlanPage() {
   const [skipped, setSkipped] = useState<string[]>([]);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const [touchedIndoor, setTouchedIndoor] = useState(false);
+  const [groupId, setGroupId] = useState('');
   useEffect(() => { try { setLiked(JSON.parse(localStorage.getItem('liked') ?? '{}')); } catch {} }, []);
+  const weather = useWeather(f.area);
+  // Bad weather ticks Indoors only for you, until you choose for yourself.
+  useEffect(() => { if (weather && !touchedIndoor) setF((x) => ({ ...x, indoorOnly: weather.bad })); }, [weather, touchedIndoor]);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF({ ...f, [k]: v });
   const options = () => buildOptions(list, scores, live.get);
 
@@ -56,25 +63,34 @@ export default function PlanPage() {
     setLiked(next); try { localStorage.setItem('liked', JSON.stringify(next)); } catch {}
     setMsg(d > 0 ? 'Noted. More like that next time.' : 'Noted. Less of that next time.');
   }
+  async function sendToGroup() {
+    const payload = result!.plans.map((p) => ({ title: p.title, note: p.note, total: p.total, stops: p.stops.map((s) => ({ name: s.name, city: s.city, at: s.at, price: s.price })) }));
+    const { data, error } = await db.rpc('share_plan', { p_plans: payload });
+    if (error || !data) return setMsg(error?.message?.includes('daily limit') ? 'You have shared enough plans for today.' : 'Group voting opens once phase4.sql is run (see README).');
+    setGroupId(String(data));
+  }
   function swap(id: string) { const s = [...skipped, id]; setSkipped(s); show(result!.ask, s); }
 
   if (result) {
     const plan = result.plans[Math.min(tab, result.plans.length - 1)];
     return (<>
-      <button className="ghost" onClick={() => { setResult(null); setSkipped([]); setMsg(''); }}>&larr; Change answers</button>
+      <button className="ghost" onClick={() => { setResult(null); setSkipped([]); setMsg(''); setGroupId(''); }}>&larr; Change answers</button>
       {!plan ? <><h1>No match yet</h1><p>Try a higher budget, another time of day or a different way of getting there.</p></> : <>
         <div className="chips">{result.plans.map((p, i) => <button key={p.title} className={`chip ${i === tab ? 'on' : ''}`} aria-pressed={i === tab} onClick={() => setTab(i)}>{p.title}</button>)}</div>
         <h1 style={{ fontSize: 34 }}>{plan.title}</h1>
         <p className="sub">{plan.note} About ${plan.total} each including travel.</p>
         {plan.stops.map((s, i) => <div key={s.id} className="box">
-          {i > 0 && <span className="sub">About {minutes(plan.stops[i - 1].city, s.city, result.ask.go)} min from the last stop</span>}
+          {i > 0 && <span className="sub">About {s.legMin ?? minutes(plan.stops[i - 1].city, s.city, result.ask.go)} min from the last stop{s.rush ? ' (rush hour traffic)' : ''}</span>}
           <Link href={s.href}><span className="big name">{s.at} · {s.name}</span></Link>
           <span>{s.city} · {s.priceKnown ? (s.price === 0 ? 'Free' : `from $${s.price}`) : `about $${s.price} (estimate)`}</span>
           <span className="sub">{s.why.slice(0, 3).join(' · ')}</span>
+          {result.ask.go === 'Transit' && s.rail && <span className="sub">{s.rail}</span>}
           <div className="chips"><button className="chip" onClick={() => swap(s.id)}>Swap</button><button className="chip" onClick={() => rate(s.kind, 1)}>More like this</button><button className="chip" onClick={() => rate(s.kind, -1)}>Less</button></div>
         </div>)}
         {msg && <p role="status">{msg}</p>}
         <button className="btn" onClick={() => navigator.clipboard.writeText(`My plan\n${plan.stops.map((s) => `${s.at} ${s.name}, ${s.city}`).join('\n')}`).then(() => setMsg('Copied.'), () => setMsg('Could not copy.'))}>Copy to share</button>
+        {groupId ? <div className="box"><b>Group link ready (valid for 24 hours)</b><Share text="Which plan should we do? Tap your pick." path={`../group/?id=${groupId}`} label="Send to the group chat" /></div>
+          : user ? <button className="ghost" onClick={sendToGroup}>Let the group vote on these plans</button> : <p className="sub"><Link href="/signin/"><u>Sign in</u></Link> to send these plans to a group chat to vote.</p>}
         <p className="sub">Times and travel are estimates. Check hours and prices before you go.</p>
       </>}
     </>);
@@ -86,6 +102,7 @@ export default function PlanPage() {
     <label>Say it in your words<textarea rows={2} maxLength={300} value={text} placeholder="Chill date under $80, not too crowded" onChange={(e) => setText(e.target.value)} /></label>
     <div className="chips">{IDEAS.map((i) => <button key={i} className="chip" onClick={() => setText(i)}>{i}</button>)}</div>
     {Object.keys(read).length > 0 && <p className="sub">Picked up: {Object.values(read).flat().map((v) => (typeof v === 'boolean' ? '' : typeof v === 'number' ? (v > 3 ? `$${v}` : `${v} stops`) : v)).filter(Boolean).join(', ') || 'your extra limits'}</p>}
+    {weather && <div className="box"><b>Right now in {f.area}: {weather.label}</b>{weather.bad && <span className="sub">Winter mode: Indoors only is ticked for you. Untick it if you want outdoor spots.</span>}</div>}
     <Chips label="Starting from" options={AREAS} value={f.area} onPick={(v) => set('area', v as Ask['area'])} />
     <Chips label="With" options={['Solo', 'Date', 'Friends', 'Family']} value={f.who} onPick={(v) => set('who', v as Ask['who'])} />
     <fieldset><legend>Feel like (pick any)</legend><div className="chips">{WANTS.map(([k, t]) => <button key={k} className={`chip ${f.wants.includes(k) ? 'on' : ''}`} aria-pressed={f.wants.includes(k)} onClick={() => set('wants', f.wants.includes(k) ? f.wants.filter((x) => x !== k) : [...f.wants, k])}>{t}</button>)}</div></fieldset>
@@ -95,7 +112,7 @@ export default function PlanPage() {
     <Chips label="How many stops" options={['1', '2', '3']} value={String(f.stops)} onPick={(v) => set('stops', Number(v))} />
     <Chips label="Crowd" options={['Any', 'Quiet', 'Buzzing']} value={f.crowdWish} onPick={(v) => set('crowdWish', v as Ask['crowdWish'])} />
     <Chips label="Getting there" options={['Car', 'Transit', 'Rideshare', 'Walk']} value={f.go} onPick={(v) => set('go', v)} />
-    <label className="check"><input type="checkbox" checked={f.indoorOnly} onChange={(e) => set('indoorOnly', e.target.checked)} />Indoors only</label>
+    <label className="check"><input type="checkbox" checked={f.indoorOnly} onChange={(e) => { setTouchedIndoor(true); set('indoorOnly', e.target.checked); }} />Indoors only</label>
     <label className="check"><input type="checkbox" checked={f.noDrinking} onChange={(e) => set('noDrinking', e.target.checked)} />No bars or parties</label>
     <button className="btn" disabled={loading} onClick={() => { setSkipped([]); setMsg(''); show(makeAsk(), []); }}>Show me plans</button>
     {user ? <button className="ghost" disabled={busy || loading} onClick={askAI}>{busy ? 'Thinking...' : 'Ask AI (10 a day)'}</button> : <p className="sub"><Link href="/signin/"><u>Sign in</u></Link> to also try the AI planner.</p>}

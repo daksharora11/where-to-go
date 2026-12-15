@@ -28,6 +28,7 @@ const back = (mins: number) => new Date(Date.now() - mins * 60000).toISOString()
 const sampleDeals = (): Deal[] => [
   { id: -1, store: 'Maison Nord (made-up store)', mall: 'yorkdale', percent: 40, what: 'Wool coats, rarely marked down', yes: 6, gone: 0, created_at: back(95), sample: true },
   { id: -2, store: 'Kick Theory (made-up store)', mall: 'vaughan-mills', percent: 55, what: 'Selected sneakers', yes: 4, gone: 1, created_at: back(180), sample: true },
+  { id: -4, store: 'Everyday Basics (made-up store)', mall: 'bramalea', percent: 30, what: 'Tees and socks', yes: 2, gone: 0, created_at: back(50), sample: true },
   { id: -3, store: 'North Pine Denim (made-up store)', mall: 'square-one', percent: 50, what: 'All jeans', yes: 1, gone: 0, created_at: back(30), sample: true },
 ];
 const samplePolls = (): Poll[] => [

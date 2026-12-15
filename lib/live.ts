@@ -1,10 +1,10 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { db, configured } from './supabase';
-import { DEMO, sampleParties, seeded, typicalCrowd } from './demo';
+import { DEMO, likelyClosed, sampleParties, seeded, torontoNow, typicalCrowd } from './demo';
 
 export type Live = {
-  target: string; reports: number; latest: string | null; sample: boolean;
+  closed?: boolean; target: string; reports: number; latest: string | null; sample: boolean;
   crowd: number | null; vibe: number | null; line: number | null; parking: number | null; deals: number | null;
   stock: number | null; dj: number | null; value: number | null; sale: string | null; music: string | null; age: string | null; mix: string | null;
 };
@@ -18,16 +18,19 @@ export const MIX = ['More women', 'Even', 'More men'];
 export const lineText = (m: number | null) => (m === null ? 'Unknown' : m < 3 ? 'No line' : `${Math.round(m)} min`);
 
 export function sampleLive(target: string): Live {
-  const now = new Date();
-  const r = seeded(`${target}|${now.toDateString()}|${now.getHours()}`);
+  const now = new Date(), local = torontoNow();
+  const r = seeded(`${target}|${local.toDateString()}|${local.getHours()}`);
   const pick = <T,>(a: T[]) => a[Math.floor(r() * a.length)];
   const score = () => Math.round((2.6 + r() * 2.2) * 10) / 10;
-  const crowd = typicalCrowd(target, now.getHours());
+  const crowd = typicalCrowd(target, local.getHours());
   const party = target.startsWith('party:');
   return { target, reports: 3 + Math.floor(r() * 30), latest: new Date(now.getTime() - (2 + r() * 40) * 60000).toISOString(), sample: true,
     crowd, vibe: score(), line: [0, 5, 10, 20, 35][Math.max(0, crowd - 1)], parking: Math.max(1, 6 - crowd), deals: score(), stock: score(),
     dj: score(), value: score(), sale: party ? null : pick(SALES), music: party ? sampleParties().find((p) => `party:${p.id}` === target)?.music ?? pick(MUSIC) : null, age: party ? pick(AGES) : null, mix: party ? pick(MIX) : null };
 }
+
+const closedNow = (target: string): Live => ({ closed: true, target, reports: 0, latest: null, sample: false, crowd: null, vibe: null, line: null,
+  parking: null, deals: null, stock: null, dj: null, value: null, sale: null, music: null, age: null, mix: null });
 
 /** Real reports from the last hour win. Otherwise sample numbers (marked as such), or nothing. */
 export function useLive() {
@@ -43,7 +46,7 @@ export function useLive() {
     if (!error) setReal(Object.fromEntries((data as Live[]).map((x) => [x.target, { ...x, sample: false }])));
   }, []);
   useEffect(() => { reload(); const t = setInterval(reload, 60000); return () => clearInterval(t); }, [reload]);
-  const get = (target: string): Live | null => real[target] ?? (mounted && DEMO ? sampleLive(target) : null);
+  const get = (target: string): Live | null => real[target] ?? (!mounted ? null : likelyClosed(target) ? closedNow(target) : DEMO ? sampleLive(target) : null);
   return { get, ready, reload };
 }
 export const ago = (iso: string | null) => {

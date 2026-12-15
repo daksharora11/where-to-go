@@ -70,7 +70,7 @@ export default function MapPage() {
     <div className="map" ref={box} aria-label="3D map of how busy each shopping spot is. The same information is listed below." />
     {state === 'loading' && <p className="sub">Loading map...</p>}
     {state === 'failed' && <p role="status">The map could not load on this device. The list below has the same information.</p>}
-    <div className="legend">{[1, 2, 3, 4, 5].map((i) => <span key={i}><i style={{ background: COLOUR[i] }} />{CROWD[i]}</span>)}</div>
+    <div className="legend"><span><i style={{ background: COLOUR[0] }} />Closed or no reports</span>{[1, 2, 3, 4, 5].map((i) => <span key={i}><i style={{ background: COLOUR[i] }} />{CROWD[i]}</span>)}</div>
     {chosen && <Link className="card" href={`/spot/?id=shop:${chosen.o.id}`}><span className="cardtop"><span className="big name">{chosen.o.name}</span><Tag l={chosen.l} /></span><u>Open and vote</u></Link>}
     <h2>Busiest first</h2>
     {sorted.map(({ o, l }) => (<button key={o.id} className="card spotrow" onClick={() => { setPicked(o.id); map.current?.flyTo({ center: AT[o.id], zoom: 10.6 }); }}>

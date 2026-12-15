@@ -7,6 +7,7 @@ import { useLive, lineText, ago, CROWD, PARKING, DEALS, SALES, MUSIC, AGES, MIX 
 import { Meter, Tag } from '@/lib/live-ui';
 import { db, useListings, useUser, useAdult } from '@/lib/supabase';
 import { Chips } from '@/lib/ui';
+import { Share } from '@/lib/share';
 
 type Vote = Record<string, string>;
 const scale = (words: string[]) => words.slice(1);
@@ -28,7 +29,8 @@ function Spot() {
   const [vote, setVote] = useState<Vote>({});
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(() => { setVote({}); setMsg(''); }, [id]);
+  const [more, setMore] = useState(false);
+  useEffect(() => { setVote({}); setMsg(''); setMore(false); }, [id]);
 
   const party = kind === 'party';
   const outlet = party ? null : OUTLETS.find((o) => o.id === key);
@@ -45,10 +47,10 @@ function Spot() {
   const set = (k: string) => (v: string) => setVote({ ...vote, [k]: v });
   const num = (k: string, words?: string[]) => (vote[k] ? (words ? words.indexOf(vote[k]) : Number(vote[k])) : null);
 
-  async function send() {
+  async function send(quick?: number) {
     setBusy(true); setMsg('');
     const { error } = await db.from('live_reports').insert({
-      target: id, crowd: num('crowd', CROWD), vibe: num('vibe'), line_min: vote.line ? LINES[vote.line] : null,
+      target: id, crowd: quick ?? num('crowd', CROWD), vibe: num('vibe'), line_min: vote.line ? LINES[vote.line] : null,
       parking: num('parking', PARKING), deals: num('deals', DEALS), stock: num('stock'), dj: num('dj'), value_score: num('value'),
       sale: vote.sale || null, music: vote.music || null, age_band: vote.age || null, mix: vote.mix || null,
     });
@@ -62,14 +64,23 @@ function Spot() {
     <Link className="ghost" href="/live/">&larr; All live</Link>
     <div className={`block ${party ? 'pink' : 'cyan'}`}><h1 style={{ fontSize: 38 }}>{name}</h1>
       <b>{outlet ? `${outlet.city} · ${outlet.known}` : `${ev?.venue ?? row!.address}, ${ev?.city ?? row!.city}`}</b>
+      {outlet?.rail && <b>{outlet.rail}</b>}
       {party && <b>{date === today ? 'Tonight' : new Date(`${date}T12:00`).toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric' })}{ev ? ` · ${ev.time} · $${ev.price} · ${ev.music}` : ''}</b>}</div>
+    {happening && <div className="quick">
+      {live.ready === false ? <div className="box">Voting opens once the live database file is added.</div> : !user ? <Link className="btn" href="/signin/">Sign in to report</Link> : <>
+        <b>How busy is it? One tap sends it.</b>
+        <div className="taps">{([['Quiet', 2], ['Busy', 4], ['Packed', 5]] as const).map(([word, n]) => <button key={word} className="tap" disabled={busy} onClick={() => send(n)}>{word}</button>)}</div>
+      </>}
+      {msg && <p role="status">{msg}</p>}
+    </div>}
+    <div className="chips"><Share text={l && !l.sample && l.crowd ? `${name} is ${CROWD[Math.round(l.crowd)].toLowerCase()} right now.` : `Check how busy ${name} is.`} label={party ? 'Share this party' : 'Share this spot'} /></div>
     {ev && <><p>{ev.blurb} <span className="tag sample">Sample event</span></p><p className="sub">{ev.tips.join(' · ')}</p></>}
     {(ev || row?.lineup) && <><h2>Lineup</h2>{ev ? ev.lineup.map(([t, n]) => <div className="line" key={t}><span>{t}</span><b>{n}</b></div>) : <p>{row!.lineup}</p>}</>}
 
     <h2>Right now</h2>
     {!happening ? <div className="box">Live tracking opens on the night.</div> : <div className="box">
-      <span className="cardtop"><Tag l={l} />{l && <span className="sub">{l.reports} reports · updated {ago(l.latest)}</span>}</span>
-      {l ? <>
+      <span className="cardtop"><Tag l={l} />{l && !l.closed && <span className="sub">{l.reports} reports · updated {ago(l.latest)}</span>}</span>
+      {l?.closed ? <span>Likely closed at this hour. If you are there, your report will show.</span> : l ? <>
         <Meter label="Crowd" value={l.crowd} text={l.crowd ? CROWD[Math.round(l.crowd)] : '-'} />
         <Meter label="Vibe" value={l.vibe} />
         {party ? <><Meter label="DJ" value={l.dj} /><Meter label="Value" value={l.value} /></> : <><Meter label="Parking" value={l.parking} text={l.parking ? PARKING[Math.round(l.parking)] : '-'} /><Meter label="Deals" value={l.deals} /><Meter label="Sizes left" value={l.stock} /></>}
@@ -86,9 +97,9 @@ function Spot() {
 
     {ev && SAMPLE_TALK[ev.id] && <><h2>What people said</h2>{SAMPLE_TALK[ev.id].map((t) => <div className="box" key={t}>{t}<span className="tag sample">Sample comment</span></div>)}</>}
 
-    {happening && <><h2>Vote what you see</h2>
-      {live.ready === false ? <div className="box">Voting opens once the live database file is added.</div>
-        : !user ? <Link className="btn" href="/signin/">Sign in to vote</Link> : <div className="voting">
+    {happening && user && live.ready !== false && !more && <button className="ghost" onClick={() => setMore(true)}>{party ? 'Add details instead (DJ, vibe, line)' : 'Add details instead (parking, deals, line)'}</button>}
+    {happening && more && <><h2>Vote what you see</h2>
+      <div className="voting">
           <Chips label="Crowd" options={scale(CROWD)} value={vote.crowd ?? ''} onPick={set('crowd')} />
           <Chips label="Vibe (1 flat, 5 unreal)" options={FIVE} value={vote.vibe ?? ''} onPick={set('vibe')} />
           <Chips label={party ? 'Door line' : 'Checkout line'} options={Object.keys(LINES)} value={vote.line ?? ''} onPick={set('line')} />
@@ -104,9 +115,8 @@ function Spot() {
             <Chips label="Sizes left (1 gone, 5 plenty)" options={FIVE} value={vote.stock ?? ''} onPick={set('stock')} />
             <Chips label="Sale type" options={SALES} value={vote.sale ?? ''} onPick={set('sale')} />
           </>}
-          <button className="btn" disabled={busy || !vote.crowd} onClick={send}>{vote.crowd ? 'Send live report' : 'Pick the crowd level first'}</button>
-        </div>}
-      {msg && <p role="status">{msg}</p>}
+          <button className="btn" disabled={busy || !vote.crowd} onClick={() => send()}>{vote.crowd ? 'Send live report' : 'Pick the crowd level first'}</button>
+        </div>
     </>}
   </>);
 }

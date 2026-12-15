@@ -1,19 +1,19 @@
 // The recommendation engine. Runs in the browser, costs nothing, and can explain every choice.
 import { AREAS, travelMinutes, TRAVEL_COST, type Area, type Listing, type Score } from './planner';
-import { OUTLETS, sampleParties, DEMO, seeded } from './demo';
+import { OUTLETS, sampleParties, DEMO, seeded, torontoNow } from './demo';
 import { CROWD, type Live } from './live';
 
 export type Kind = 'food' | 'dessert' | 'activity' | 'outdoor' | 'night' | 'shop' | 'party';
 export type Option = {
   id: string; name: string; city: string; kind: Kind; moods: string[]; goodFor: string[]; price: number; priceKnown: boolean;
-  indoor: boolean; adult: boolean; times: Time[]; crowd: number | null; crowdSample: boolean; rating: number | null; ratingSample: boolean; href: string; talk: boolean;
+  rail?: string; indoor: boolean; adult: boolean; times: Time[]; crowd: number | null; crowdSample: boolean; rating: number | null; ratingSample: boolean; href: string; talk: boolean;
 };
 export type Time = 'Afternoon' | 'Evening' | 'Late night';
 export type Ask = {
   area: Area; who: 'Solo' | 'Date' | 'Friends' | 'Family'; wants: Kind[]; mood: string; budget: number; go: string; time: Time;
   stops: number; crowdWish: 'Any' | 'Quiet' | 'Buzzing'; indoorOnly: boolean; noDrinking: boolean; adult: boolean; avoid: Kind[];
 };
-export type Stop = Option & { why: string[]; at: string };
+export type Stop = Option & { why: string[]; at: string; legMin?: number; rush?: boolean };
 export type Plan = { title: string; note: string; stops: Stop[]; total: number };
 
 const DRIVE_EXTRA: Record<string, number[]> = { 'Halton Hills': [25, 30, 50, 40] };
@@ -47,7 +47,7 @@ export function buildOptions(listings: Listing[], scores: Record<string, Score>,
       href: l.kind === 'event' ? `/spot/?id=party:${l.id}` : `/place/?id=${l.id}`, talk: ['food', 'dessert', 'outdoor'].includes(kind) || /cafe|snakes|pottery/i.test(l.name) };
   });
   const malls = OUTLETS.map((o): Option => ({ id: `shop:${o.id}`, name: o.name, city: o.city, kind: 'shop', moods: o.id === 'yorkdale' ? ['Fancy', 'New'] : ['Chill', 'New'], goodFor: ['Solo', 'Friends', 'Family', 'Date'],
-    price: 40, priceKnown: false, indoor: o.indoor, adult: false, times: TIMES.shop, ...crowdOf(`shop:${o.id}`), rating: null, ratingSample: false, href: `/spot/?id=shop:${o.id}`, talk: true }));
+    price: 40, priceKnown: false, rail: o.rail, indoor: o.indoor, adult: false, times: TIMES.shop, ...crowdOf(`shop:${o.id}`), rating: null, ratingSample: false, href: `/spot/?id=shop:${o.id}`, talk: true }));
   const parties = sampleParties().filter((p) => p.date === today).map((p): Option => ({ id: `party:${p.id}`, name: p.name, city: p.city, kind: 'party', moods: [p.vibe], goodFor: ['Friends', 'Date', 'Solo'],
     price: p.price, priceKnown: true, indoor: true, adult: true, times: TIMES.party, ...crowdOf(`party:${p.id}`), rating: null, ratingSample: false, href: `/spot/?id=party:${p.id}`, talk: false }));
   return [...places, ...malls, ...parties];
@@ -79,7 +79,7 @@ export function readRequest(text: string): Partial<Ask> {
 
 export function allowed(o: Option, a: Ask) {
   return (a.adult || !o.adult) && (!a.indoorOnly || o.indoor) && (!a.noDrinking || (o.kind !== 'night' && o.kind !== 'party')) && !a.avoid.includes(o.kind) &&
-    o.times.includes(a.time) && (a.go !== 'Walk' || o.city === a.area) && minutes(a.area, o.city, a.go) <= (a.go === 'Transit' ? 80 : 45) &&
+    o.times.includes(a.time) && (a.time !== 'Late night' || o.city === a.area || (a.go !== 'Transit' && minutes(a.area, o.city, a.go) <= 25)) && (a.go !== 'Walk' || o.city === a.area) && minutes(a.area, o.city, a.go) <= (a.go === 'Transit' ? 80 : 45) &&
     o.price <= a.budget - (TRAVEL_COST[a.go] ?? 0);
 }
 
@@ -99,6 +99,7 @@ export function score(o: Option, a: Ask, liked: Record<string, number>) {
   if (o.rating !== null) { s += (o.rating - 3) * (o.ratingSample ? 0.4 : 1.5); if (!o.ratingSample && o.rating >= 4) why.push(`Rated ${o.rating}`); }
   const mins = minutes(a.area, o.city, a.go);
   s -= mins / 15;
+  if (a.go === 'Transit' && o.rail) { s += 1.5; why.push('Right on the subway'); }
   if (mins <= 20 * (a.go === 'Transit' ? 2 : 1)) why.push(`About ${mins} min away`);
   s += Math.max(-3, Math.min(3, liked[o.kind] ?? 0));
   return { s, why };
@@ -107,10 +108,27 @@ export function score(o: Option, a: Ask, liked: Record<string, number>) {
 const ORDER: Kind[] = ['shop', 'outdoor', 'activity', 'food', 'dessert', 'night', 'party'];
 const clock = (h: number) => { const m = Math.round((h % 1) * 60 / 15) * 15; const hh = Math.floor(h) + (m === 60 ? 1 : 0); return `${hh % 12 || 12}:${String(m % 60).padStart(2, '0')} ${hh % 24 < 12 ? 'AM' : 'PM'}`; };
 
+// Weekday rush hours on the 401, 410 and QEW. A rough rule, not live traffic.
+const isRush = (h: number, weekday: number) => weekday >= 1 && weekday <= 5 && ((h >= 7 && h < 9.5) || (h >= 15.5 && h < 19));
+
 export function finish(picks: (Option & { why: string[] })[], a: Ask, title: string, note: string): Plan {
-  let h = HOUR[a.time];
-  const stops = picks.map((p, i) => { if (i) h += 1.5 + minutes(picks[i - 1].city, p.city, a.go) / 60; return { ...p, at: clock(h) }; });
-  return { title, note, stops, total: Math.round(picks.reduce((n, p) => n + p.price, 0) + (TRAVEL_COST[a.go] ?? 0)) };
+  let h = HOUR[a.time], anyRush = false;
+  const weekday = torontoNow().getDay();
+  const stops = picks.map((p, i) => {
+    let legMin: number | undefined, rush = false;
+    if (i) {
+      h += 1.5;
+      legMin = minutes(picks[i - 1].city, p.city, a.go);
+      rush = a.go !== 'Transit' && picks[i - 1].city !== p.city && isRush(h, weekday);
+      if (rush) { legMin = Math.round(legMin * 1.5); anyRush = true; }
+      h += legMin / 60;
+    }
+    return { ...p, at: clock(h), legMin, rush };
+  });
+  const last = stops[stops.length - 1];
+  const late = last && h >= 22 && minutes(a.area, last.city, a.go) > 25;
+  const extra = [anyRush ? 'Expect heavy traffic between stops at rush hour.' : '', late ? 'This ends late and far from where you start, so plan your ride home.' : ''].filter(Boolean).join(' ');
+  return { title, note: extra ? `${note} ${extra}` : note, stops, total: Math.round(picks.reduce((n, p) => n + p.price, 0) + (TRAVEL_COST[a.go] ?? 0)) };
 }
 
 /** Three different plans: best fit, lightest on the wallet, and something off your usual path. */

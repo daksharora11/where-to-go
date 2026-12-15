@@ -35,10 +35,12 @@ export default function LivePage() {
         <Link className="card" key={o.id} href={`/spot/?id=shop:${o.id}`}>
           <span className="cardtop"><span className="big name">{o.name}</span><Tag l={l} /></span>
           <span className="sub">{o.city} · {l?.sale ?? o.known}</span>
+          {!l?.closed && <>
           <Meter label="Crowd" value={l?.crowd ?? null} text={l?.crowd ? CROWD[Math.round(l.crowd)] : '-'} />
           <Meter label="Parking" value={l?.parking ?? null} text={l?.parking ? PARKING[Math.round(l.parking)] : '-'} />
           <Meter label="Deals" value={l?.deals ?? null} />
           <span className="sub">Checkout line: {lineText(l?.line ?? null)}</span>
+          </>}
         </Link>); })}
     </>}
     {tab === 'Parties' && (!adult ? <><p>Party listings are 19+.</p><button className="btn" onClick={() => setAdult(true)}>I am 19 or older</button></> :

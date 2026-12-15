@@ -55,6 +55,16 @@ Run `supabase/phase3.sql` once in the SQL Editor to turn on posting.
 
 Public posts are your responsibility as the app owner, so check them now and then.
 
+## Plan voting, weather and commute rules
+
+Run `supabase/phase4.sql` once to turn on group voting and "closed early" reports on venue pages.
+
+- **Weather** comes from Open-Meteo (free, no key). Bad weather means feels-like below -10°C, snow, freezing rain, rain or storms, and it ticks Indoors only for the user. Thresholds are in `lib/weather.ts`.
+- **Rush hour** (weekdays 7 to 9:30 a.m. and 3:30 to 7 p.m.) adds 50% to drives between cities. It is a rule of thumb, not live traffic. Late-night plans stay in or near the starting city.
+- **Subway tags** are only on Yorkdale and Eaton Centre for now. Add others once you have checked them.
+- **Group links** work for 24 hours. Anyone with the link can vote without signing in, once per browser.
+- Venue opening hours are not tracked. People report "closed early" instead.
+
 ## Before you launch
 
 - [ ] Check every venue in `venues-to-verify.csv` against its source. Fix or hide anything wrong on the Admin page.

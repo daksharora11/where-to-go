@@ -6,6 +6,7 @@ import { ago } from '@/lib/live';
 import { db, useUser, useAdult } from '@/lib/supabase';
 import { useFeed, report, postError, type Poll, type Update } from '@/lib/buzz';
 import { Chips } from '@/lib/ui';
+import { Share } from '@/lib/share';
 
 export default function BuzzPage() {
   const [tab, setTab] = useState('Polls');
@@ -24,7 +25,7 @@ export default function BuzzPage() {
 
   const places: [string, string][] = [...OUTLETS.map((o): [string, string] => [`shop:${o.id}`, o.name]),
     ...(adult ? parties.map((p): [string, string] => [`party:${p.id}`, p.name]) : [])];
-  const nameOf = (id: string) => places.find((p) => p[0] === id)?.[1] ?? (id.startsWith('party:') ? 'A party' : 'A store');
+  const nameOf = (id: string) => places.find((p) => p[0] === id)?.[1] ?? (id.startsWith('party:') ? 'A party' : id.startsWith('place:') ? 'A venue' : 'A store');
   const ready = tab === 'Polls' ? polls.ready : updates.ready;
 
   async function vote(p: Poll, i: number) {
@@ -61,13 +62,13 @@ export default function BuzzPage() {
           <button key={o + i} className={`option ${mine[p.id] === i ? 'on' : ''}`} disabled={!user && !p.sample} onClick={() => vote(p, i)}>
             <i style={{ width: `${share}%` }} /><span>{o}</span><b>{share}%</b></button>); })}
         <span className="sub">{total} votes · {ago(p.created_at)}</span>
-        {!p.sample && user && <button className="chip" onClick={() => flag('poll', p.id)}>Report</button>}
+        {!p.sample && <div className="chips"><Share text={`Vote: ${p.question}`} />{user && <button className="chip" onClick={() => flag('poll', p.id)}>Report</button>}</div>}
       </div>);
     })}
     {tab === 'Updates' && (updates.rows.filter((u) => adult || !u.place.startsWith('party:')).length
       ? updates.rows.filter((u) => adult || !u.place.startsWith('party:')).map((u) => (
         <div className="card" key={u.id}>
-          <span className="cardtop"><Link href={`/spot/?id=${u.place}`}><b><u>{nameOf(u.place)}</u></b></Link>{u.sample && <span className="tag sample">Sample</span>}</span>
+          <span className="cardtop"><Link href={u.place.startsWith('place:') ? `/place/?id=${u.place.slice(6)}` : `/spot/?id=${u.place}`}><b><u>{nameOf(u.place)}</u></b></Link>{u.sample && <span className="tag sample">Sample</span>}</span>
           <span>{u.body}</span><span className="sub">{ago(u.created_at)}</span>
           {!u.sample && user && <button className="chip" onClick={() => flag('update', u.id)}>Report</button>}
         </div>))

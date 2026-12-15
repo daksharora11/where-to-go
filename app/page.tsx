@@ -12,7 +12,7 @@ export default function Home() {
   const top = list.filter((l) => adult || !l.adult_only).sort((a, b) => (scores[b.id]?.score ?? 0) - (scores[a.id]?.score ?? 0)).slice(0, 4);
   const live = useLive();
   const today = new Date().toLocaleDateString('en-CA');
-  const calm = OUTLETS.map((o) => ({ o, l: live.get(`shop:${o.id}`) })).filter((x) => x.l).sort((a, b) => a.l!.crowd! - b.l!.crowd!).slice(0, 2);
+  const calm = OUTLETS.map((o) => ({ o, l: live.get(`shop:${o.id}`) })).filter((x) => x.l && !x.l.closed).sort((a, b) => a.l!.crowd! - b.l!.crowd!).slice(0, 2);
   const next = adult ? sampleParties().filter((p) => p.date >= today).slice(0, 2) : [];
   return (<>
     <h1 style={{ fontSize: 64 }}>What&apos;s<br />the vibe?</h1>

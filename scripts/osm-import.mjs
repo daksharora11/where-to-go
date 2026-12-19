@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 const CITIES = ['Brampton', 'Mississauga', 'Toronto', 'Vaughan'];
 const BOX = { south: 43.3, north: 44.1, west: -80.1, east: -79.0 }; // sanity box around the GTA
 const CAP = { 'Night out': 30, Food: 40, Activity: 40, Shop: 15 }; // per city, best-described first
-const MIRRORS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+const MIRRORS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 
 // tag -> how it shows up in the app
 const KINDS = [
@@ -34,8 +34,11 @@ const KINDS = [
 ];
 
 export function query(city) {
-  const parts = KINDS.map((k) => `nwr(area.a)["${k.key}"="${k.value}"]["name"];`).join('\n  ');
-  return `[out:json][timeout:120];\narea["boundary"="administrative"]["name"="${city}"]["admin_level"~"^(6|8)$"]->.a;\n(\n  ${parts}\n);\nout center tags;`;
+  // One clause per tag key (not per value) keeps the server's workload small.
+  const byKey = {};
+  for (const k of KINDS) (byKey[k.key] ??= []).push(k.value);
+  const parts = Object.entries(byKey).map(([key, vals]) => `nwr(area.a)["${key}"~"^(${vals.join('|')})$"]["name"];`).join('\n  ');
+  return `[out:json][timeout:180];\narea["boundary"="administrative"]["name"="${city}"]["admin_level"~"^(6|8)$"]->.a;\n(\n  ${parts}\n);\nout center tags;`;
 }
 
 const clean = (s) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -83,18 +86,23 @@ export function build(elementsByCity, today) {
 }
 
 async function fetchCity(city) {
-  let last = '';
-  for (const url of MIRRORS) {
-    for (let tryNo = 0; tryNo < 2; tryNo++) {
+  const problems = [];
+  for (let round = 0; round < 3; round++) {
+    for (const url of MIRRORS) {
       try {
-        const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'where-to-go-gta-venue-import' }, body: 'data=' + encodeURIComponent(query(city)) });
-        if (res.ok) return (await res.json()).elements ?? [];
-        last = `${url} answered ${res.status}`;
-      } catch (e) { last = `${url}: ${e.message}`; }
-      await new Promise((r) => setTimeout(r, 8000));
+        const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'where-to-go-gta-venue-import (github.com/daksharora11/where-to-go)', accept: 'application/json' }, body: 'data=' + encodeURIComponent(query(city)) });
+        const text = await res.text();
+        let json = null;
+        try { json = JSON.parse(text); } catch { /* the server sent an error page, not data */ }
+        if (res.ok && json && Array.isArray(json.elements) && !json.remark) return json.elements;
+        const why = `${url} -> HTTP ${res.status}: ${json?.remark ?? text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300)}`;
+        problems.push(why);
+        console.error(`${city} attempt failed: ${why}`);
+      } catch (e) { problems.push(`${url}: ${e.message}`); console.error(`${city} attempt failed: ${url}: ${e.message}`); }
+      await new Promise((r) => setTimeout(r, 15000));
     }
   }
-  throw new Error(`Could not fetch ${city}. ${last}`);
+  throw new Error(`Could not fetch ${city}.\n${problems.join('\n')}`);
 }
 
 const isMain = process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop());

@@ -16,6 +16,9 @@ jobs:
       - run: node scripts/osm-import.mjs > venues-osm.sql
       - run: |
           echo "Rows: $(grep -c "^('" venues-osm.sql)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Show the SQL in the log too
+        run: |
+          echo "----BEGIN-SQL----"; cat venues-osm.sql; echo "----END-SQL----"
       - uses: actions/upload-artifact@v4
         with:
           name: venues-osm-sql

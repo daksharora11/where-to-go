@@ -84,3 +84,16 @@ Run `supabase/phase4.sql` once to turn on group voting and "closed early" report
 - Real events can be added on the Admin page with a date. They get the same live voting.
 
 Not built yet: saved plans, push alerts, party ideas board, venue profiles, password reset.
+
+## Real venues from OpenStreetMap
+
+1. On GitHub open **Actions**, choose **Fetch real venues**, click **Run workflow**.
+2. When it finishes, download `venues-osm-sql` from the run's Artifacts and unzip it.
+3. Paste `venues-osm.sql` into the Supabase SQL editor and run it once.
+4. Every place arrives **hidden**. Open Admin, check each against its source link, and set the good ones to **live**.
+
+Safe to run again: a place already in the table (same name and city) is skipped. Data © OpenStreetMap contributors (ODbL), so keep the credit if you show it. `node scripts/osm-import.mjs --fixture file.json` tests the converter offline.
+
+## Weather on the Plan page
+
+The Plan page reads Open-Meteo's hourly forecast for the hour of the "When" choice (2 pm, 7 pm or 11 pm, today if it hasn't passed, otherwise tomorrow). Feels-like of -10 or colder, snow, freezing rain, rain, storms, gusts of 60 km/h or more, or a 70% or higher chance of precipitation turns on Indoors only. Environment Canada alerts are not wired in yet.

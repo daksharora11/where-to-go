@@ -29,7 +29,7 @@ export default function PlanPage() {
   const [touchedIndoor, setTouchedIndoor] = useState(false);
   const [groupId, setGroupId] = useState('');
   useEffect(() => { try { setLiked(JSON.parse(localStorage.getItem('liked') ?? '{}')); } catch {} }, []);
-  const weather = useWeather(f.area);
+  const weather = useWeather(f.area, f.time);
   // Bad weather ticks Indoors only for you, until you choose for yourself.
   useEffect(() => { if (weather && !touchedIndoor) setF((x) => ({ ...x, indoorOnly: weather.bad })); }, [weather, touchedIndoor]);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF({ ...f, [k]: v });
@@ -102,7 +102,7 @@ export default function PlanPage() {
     <label>Say it in your words<textarea rows={2} maxLength={300} value={text} placeholder="Chill date under $80, not too crowded" onChange={(e) => setText(e.target.value)} /></label>
     <div className="chips">{IDEAS.map((i) => <button key={i} className="chip" onClick={() => setText(i)}>{i}</button>)}</div>
     {Object.keys(read).length > 0 && <p className="sub">Picked up: {Object.values(read).flat().map((v) => (typeof v === 'boolean' ? '' : typeof v === 'number' ? (v > 3 ? `$${v}` : `${v} stops`) : v)).filter(Boolean).join(', ') || 'your extra limits'}</p>}
-    {weather && <div className="box"><b>Right now in {f.area}: {weather.label}</b>{weather.bad && <span className="sub">Winter mode: Indoors only is ticked for you. Untick it if you want outdoor spots.</span>}</div>}
+    {weather && <div className="box"><b>{weather.when === 'right now' ? 'Right now' : `Around ${weather.when}`} in {f.area}: {weather.label}</b>{weather.heads.length > 0 && <span className="sub">Heads up: {weather.heads.join(', ')}.</span>}{weather.bad && <span className="sub">Winter mode: Indoors only is ticked for you. Untick it if you want outdoor spots.</span>}</div>}
     <Chips label="Starting from" options={AREAS} value={f.area} onPick={(v) => set('area', v as Ask['area'])} />
     <Chips label="With" options={['Solo', 'Date', 'Friends', 'Family']} value={f.who} onPick={(v) => set('who', v as Ask['who'])} />
     <fieldset><legend>Feel like (pick any)</legend><div className="chips">{WANTS.map(([k, t]) => <button key={k} className={`chip ${f.wants.includes(k) ? 'on' : ''}`} aria-pressed={f.wants.includes(k)} onClick={() => set('wants', f.wants.includes(k) ? f.wants.filter((x) => x !== k) : [...f.wants, k])}>{t}</button>)}</div></fieldset>

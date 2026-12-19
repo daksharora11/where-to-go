@@ -1,0 +1,22 @@
+# Click "Run workflow" in the Actions tab. It builds venues-osm.sql from OpenStreetMap.
+# Download the file from the run's Artifacts, paste it into the Supabase SQL editor, then approve places in Admin.
+name: Fetch real venues
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  venues:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/osm-import.mjs > venues-osm.sql
+      - run: |
+          echo "Rows: $(grep -c "^('" venues-osm.sql)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: venues-osm-sql
+          path: venues-osm.sql

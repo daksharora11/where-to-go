@@ -10,7 +10,14 @@ import { readFileSync } from 'node:fs';
 const CITIES = ['Brampton', 'Mississauga', 'Toronto', 'Vaughan'];
 const BOX = { south: 43.3, north: 44.1, west: -80.1, east: -79.0 }; // sanity box around the GTA
 const CAP = { 'Night out': 30, Food: 40, Activity: 40, Shop: 15 }; // per city, best-described first
-const MIRRORS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+const MIRRORS = [
+  'https://lz4.overpass-api.de/api/interpreter',
+  'https://z.overpass-api.de/api/interpreter',
+  'https://overpass.openstreetmap.fr/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+];
 
 // tag -> how it shows up in the app
 const KINDS = [
@@ -87,7 +94,7 @@ export function build(elementsByCity, today) {
 
 async function fetchCity(city) {
   const problems = [];
-  for (let round = 0; round < 3; round++) {
+  for (let round = 0; round < 2; round++) {
     for (const url of MIRRORS) {
       try {
         const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'where-to-go-gta-venue-import (github.com/daksharora11/where-to-go)', accept: 'application/json' }, body: 'data=' + encodeURIComponent(query(city)) });
@@ -98,8 +105,8 @@ async function fetchCity(city) {
         const why = `${url} -> HTTP ${res.status}: ${json?.remark ?? text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300)}`;
         problems.push(why);
         console.error(`${city} attempt failed: ${why}`);
-      } catch (e) { problems.push(`${url}: ${e.message}`); console.error(`${city} attempt failed: ${url}: ${e.message}`); }
-      await new Promise((r) => setTimeout(r, 15000));
+      } catch (e) { const m = `${e.message}${e.cause ? ` (${e.cause.code ?? e.cause.message})` : ''}`; problems.push(`${url}: ${m}`); console.error(`${city} attempt failed: ${url}: ${m}`); }
+      await new Promise((r) => setTimeout(r, 4000));
     }
   }
   throw new Error(`Could not fetch ${city}.\n${problems.join('\n')}`);

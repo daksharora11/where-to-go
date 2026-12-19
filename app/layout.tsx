@@ -4,7 +4,7 @@ import { Nav } from '@/lib/ui';
 import { DEMO } from '@/lib/demo';
 import './globals.css';
 
-export const metadata: Metadata = { title: 'Where to go, GTA', description: 'Find places to go around the Greater Toronto Area.', robots: DEMO ? { index: false, follow: false } : undefined };
+export const metadata: Metadata = { title: 'Vibe', description: 'Find parties, places and deals around the Greater Toronto Area.', robots: DEMO ? { index: false, follow: false } : undefined };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
 
 export default function Layout({ children }: { children: React.ReactNode }) {

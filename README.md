@@ -1,4 +1,4 @@
-# Where to go, GTA (Phase 1)
+# Vibe (GTA going-out app, Phase 1)
 
 A phone-friendly web app: listings, filters, quick picks, ratings, a rule-based hangout planner and an owner admin page.
 The name is a placeholder. Change it in `app/layout.tsx` once you pick one.

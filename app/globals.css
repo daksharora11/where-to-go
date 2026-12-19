@@ -65,3 +65,4 @@ section{display:flex;flex-direction:column;gap:10px}
 .pin{font:700 10px/1.2 inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);padding:2px 5px;cursor:pointer}
 .quick{display:flex;flex-direction:column;gap:8px}.taps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.tap{font:inherit;font-weight:700;color:var(--on);background:var(--lime);border:0;min-height:64px;cursor:pointer}.tap:nth-child(2){background:var(--cyan)}.tap:nth-child(3){background:var(--pink)}.tap:disabled{opacity:.5}
 .pct.plain{background:var(--card);color:var(--ink);border:2px solid var(--line)}
+.credit{font-size:11px;color:var(--mute);margin:24px 0 0}

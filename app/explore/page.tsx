@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useState } from 'react';
 import { useListings, useAdult } from '@/lib/supabase';
 import { AREAS } from '@/lib/planner';
@@ -20,6 +21,7 @@ export default function Explore() {
   const genres = Array.from(new Set(list.filter((l) => l.music && (!l.event_date || l.event_date >= today)).map((l) => l.music as string))).sort();
   return (<>
     <h1>Explore</h1>
+    <Link className="ghost" href="/post/">Post your party</Link>
     <Chips label="Show" options={['Any', 'Places', 'Events']} value={kind} onPick={setKind} />
     {genres.length > 0 && <Chips label="Music" options={['Any', ...genres]} value={music} onPick={setMusic} />}
     <Chips label="Area" options={['Any', ...AREAS]} value={area} onPick={setArea} />

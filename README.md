@@ -1,4 +1,4 @@
-# Vibe (GTA going-out app, Phase 1)
+# What's the Vibe (GTA going-out app, Phase 1)
 
 A phone-friendly web app: listings, filters, quick picks, ratings, a rule-based hangout planner and an owner admin page.
 The name is a placeholder. Change it in `app/layout.tsx` once you pick one.
@@ -109,3 +109,10 @@ Concerts, sports and theatre in Toronto, Mississauga, Brampton and Vaughan for t
 ## Parties by music genre
 
 `supabase/parties-2026-12.sql` holds 69 real GTA parties from Dec 19 2026 to Jan 18 2027, each linked to its ticket page. Run it once in the Supabase SQL editor (it adds a `music` column first). Explore then shows a Music filter: Afrobeats, Bollywood & Punjabi, Techno, House, Hip hop & R&B, Latin, Dancehall & Caribbean, Electronic, Open format. Parties are 19+ only, so they stay hidden until the visitor confirms 19+. Details change, so every row carries its source link and a checked date.
+
+## Post your party (phase5.sql)
+Run `supabase/phase5.sql` once in the Supabase SQL editor. It adds the music column (if missing), a `post_party` function and a rule that hides a member-posted party after 3 different people report it.
+Signed-in people then see a "Post your party" link on Explore. Posts go live right away, marked "Posted by a member, not verified", 19+ only, 3 posts a day, dates within 90 days, no links in text. Only the checked function can add a listing, so nobody can bypass the rules. Poster ids are never public.
+
+## Admin: publish hidden places
+Admin now has a "Publish hidden places" box. One button makes live the hidden imports that have a street address and their own website. Another makes every hidden listing live. Both ask you to confirm first.

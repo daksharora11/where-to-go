@@ -13,7 +13,7 @@ export function Row({ l, s, i, href }: { l: Listing; s?: Score; i: number; href?
   return (
     <Link className="row" href={href ?? `/place/?id=${l.id}`}>
       <span className={`sw ${['pink', 'cyan', 'violet'][i % 3]}`}>{String(i + 1).padStart(2, '0')}</span>
-      <span><span className="big name">{l.name}</span><span className="sub">{l.city} · {price(l)}</span></span>
+      <span><span className="big name">{l.name}</span><span className="sub">{l.city} · {price(l)}{l.event_date ? ` · ${new Date(`${l.event_date}T12:00:00`).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}` : ''}{l.music ? ` · ${l.music}` : ''}</span></span>
       <span className="big score">{s?.score ?? 'New'}</span>
     </Link>
   );

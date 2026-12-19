@@ -105,3 +105,7 @@ The Plan page reads Open-Meteo's hourly forecast for the hour of the "When" choi
 3. Actions tab, **Fetch Ticketmaster events**, Run workflow. Download `events-tm-sql` and run the file in the Supabase SQL editor.
 
 Concerts, sports and theatre in Toronto, Mississauga, Brampton and Vaughan for the next 60 days, each linking to Ticketmaster. Events arrive live. Re-running adds only new ones. Past events drop out of Explore on their own. Club nights from smaller promoters are not on Ticketmaster.
+
+## Parties by music genre
+
+`supabase/parties-2026-12.sql` holds 69 real GTA parties from Dec 19 2026 to Jan 18 2027, each linked to its ticket page. Run it once in the Supabase SQL editor (it adds a `music` column first). Explore then shows a Music filter: Afrobeats, Bollywood & Punjabi, Techno, House, Hip hop & R&B, Latin, Dancehall & Caribbean, Electronic, Open format. Parties are 19+ only, so they stay hidden until the visitor confirms 19+. Details change, so every row carries its source link and a checked date.

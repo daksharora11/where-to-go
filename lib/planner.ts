@@ -4,7 +4,7 @@ export type Listing = {
   id: string; kind: 'place' | 'event'; name: string; city: Area; address: string;
   type: 'Food' | 'Activity' | 'Night out' | 'Shop'; moods: string[]; good_for: string[];
   price_from: number | null; price_note: string; indoor: boolean; adult_only: boolean;
-  event_date: string | null; occasion: string | null; lineup?: string | null; source_url: string; checked_on: string | null;
+  event_date: string | null; occasion: string | null; music?: string | null; lineup?: string | null; source_url: string; checked_on: string | null;
   status: 'live' | 'hidden';
 };
 export type Score = { listing_id: string; raters: number; ratings: number; latest: string; score: number | null;

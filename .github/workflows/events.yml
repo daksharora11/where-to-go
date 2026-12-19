@@ -1,0 +1,27 @@
+# Click "Run workflow" in the Actions tab. It builds events-tm.sql from Ticketmaster.
+# Needs the repository secret TICKETMASTER_API_KEY. Download the file from the run's Artifacts
+# and paste it into the Supabase SQL editor.
+name: Fetch Ticketmaster events
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  events:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/ticketmaster-import.mjs > events-tm.sql
+        env:
+          TICKETMASTER_API_KEY: ${{ secrets.TICKETMASTER_API_KEY }}
+      - run: echo "Rows: $(grep -c "^('" events-tm.sql)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Show the SQL in the log too
+        run: |
+          echo "----BEGIN-SQL----"; cat events-tm.sql; echo "----END-SQL----"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: events-tm-sql
+          path: events-tm.sql

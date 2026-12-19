@@ -97,3 +97,11 @@ Safe to run again: a place already in the table (same name and city) is skipped.
 ## Weather on the Plan page
 
 The Plan page reads Open-Meteo's hourly forecast for the hour of the "When" choice (2 pm, 7 pm or 11 pm, today if it hasn't passed, otherwise tomorrow). Feels-like of -10 or colder, snow, freezing rain, rain, storms, gusts of 60 km/h or more, or a 70% or higher chance of precipitation turns on Indoors only. Environment Canada alerts are not wired in yet.
+
+## Ticketmaster events
+
+1. Get a free key at developer.ticketmaster.com (My Apps, Consumer Key).
+2. On GitHub: Settings, Secrets and variables, Actions, New repository secret, named `TICKETMASTER_API_KEY`.
+3. Actions tab, **Fetch Ticketmaster events**, Run workflow. Download `events-tm-sql` and run the file in the Supabase SQL editor.
+
+Concerts, sports and theatre in Toronto, Mississauga, Brampton and Vaughan for the next 60 days, each linking to Ticketmaster. Events arrive live. Re-running adds only new ones. Past events drop out of Explore on their own. Club nights from smaller promoters are not on Ticketmaster.

@@ -7,7 +7,8 @@ import { Meter, Tag } from '@/lib/live-ui';
 import { RareDeals } from '@/lib/deals-ui';
 import { useListings, useAdult } from '@/lib/supabase';
 import { Chips } from '@/lib/ui';
-import { Cover, LocalityArt } from '@/lib/art';
+import { Cover } from '@/lib/art';
+import { LocScene } from '@/lib/hub';
 import type { Area } from '@/lib/planner';
 
 const when = (d: string) => (d === new Date().toLocaleDateString('en-CA') ? 'Tonight' : new Date(`${d}T12:00`).toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric' }));
@@ -35,7 +36,7 @@ export default function LivePage() {
       <Chips label="Sort by" options={['Least busy', 'Best deals']} value={sort} onPick={setSort} />
       {outlets.map((o) => { const l = live.get(`shop:${o.id}`); return (
         <Link className="card" key={o.id} href={`/spot/?id=shop:${o.id}`}>
-          <LocalityArt loc={{ id: o.id, name: o.name, city: o.city as Area, kind: o.indoor ? (o.id === 'eaton' ? 'skyline' : 'mall') : 'market', blurb: '' }} className="cardart" />
+          <LocScene photoKey={`shop:${o.id}`} loc={{ id: o.id, name: o.name, city: o.city as Area, kind: o.indoor ? (o.id === 'eaton' ? 'skyline' : 'mall') : 'market', blurb: '' }} className="cardart" width={500} />
           <span className="cardtop"><span className="big name">{o.name}</span><Tag l={l} /></span>
           <span className="sub">{o.city} · {l?.sale ?? o.known}</span>
           {!l?.closed && <>

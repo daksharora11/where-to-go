@@ -1,5 +1,7 @@
 'use client';
 import Link from 'next/link';
+import { useState } from 'react';
+import { photoFor, photoUrl, photoPage, photoCredit } from './photos';
 import { Cover, LocalityArt } from './art';
 import type { Locality } from './localities';
 
@@ -32,10 +34,22 @@ export function CategoryTiles({ counts, value, onPick, href }: { counts: Record<
 /** A neighbourhood card: picture, name, city and how many places. */
 export function LocalityCard({ loc, count, on, onPick, href }: { loc: Locality; count: number; on?: boolean; onPick?: () => void; href?: string }) {
   const body = (<>
-    <LocalityArt loc={loc} className="locart" />
+    <LocScene loc={loc} className="locart" width={500} />
     <span className="locname">{loc.name}</span>
     <span className="sub">{loc.city} · {count} {count === 1 ? 'place' : 'places'}</span>
   </>);
   return href ? <Link className={`loc ${on ? 'on' : ''}`} href={href}>{body}</Link>
     : <button type="button" className={`loc ${on ? 'on' : ''}`} aria-pressed={on} onClick={onPick}>{body}</button>;
+}
+
+/** A real photo (free licence, credited) when we have one for this place, otherwise the drawn picture. */
+export function LocScene({ loc, photoKey, className, width = 500, credit = false }: { loc: Locality; photoKey?: string; className?: string; width?: number; credit?: boolean }) {
+  const p = photoFor(photoKey ?? `loc:${loc.id}`);
+  const [bad, setBad] = useState(false);
+  if (!p || bad) return <LocalityArt loc={loc} className={className} />;
+  return (<>
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img className={`${className ?? ''} photo-img`} src={photoUrl(p, width)} alt={loc.name} loading="lazy" decoding="async" onError={() => setBad(true)} />
+    {credit && <a className="pcredit" href={photoPage(p)} target="_blank" rel="noopener">Photo: {photoCredit(p)}</a>}
+  </>);
 }

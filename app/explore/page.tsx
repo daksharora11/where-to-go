@@ -5,8 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { useListings, useAdult } from '@/lib/supabase';
 import { AREAS, type Area, type Listing } from '@/lib/planner';
 import { Chips, Row } from '@/lib/ui';
-import { CATS, CategoryTiles, LocalityCard } from '@/lib/hub';
-import { LocalityArt } from '@/lib/art';
+import { CATS, CategoryTiles, LocalityCard, LocScene } from '@/lib/hub';
 import { localityOf, localityById, type Locality } from '@/lib/localities';
 import { ratingOf } from '@/lib/reviews';
 
@@ -74,11 +73,11 @@ function Inner() {
     {loading && <p>Loading...</p>}{error && <p role="alert">{error}</p>}
     {!loading && !error && <p className="count">{shown.length} {shown.length === 1 ? 'result' : 'results'}{filtered && <button className="link" onClick={() => { setCat('Any'); setLoc('Any'); setArea('Any'); setMax('Any'); setMusic('Any'); }}>Clear filters</button>}</p>}
     {!loading && !error && !shown.length && <p>Nothing matches. Try loosening a filter.</p>}
-    {single && picked && <div className="banner"><LocalityArt loc={picked} className="bannerart" /><span className="catbar"><span className="big">{picked.name}</span><span>{picked.blurb}</span></span></div>}
+    {single && picked && <div className="banner"><LocScene loc={picked} className="bannerart" width={960} credit /><span className="catbar"><span className="big">{picked.name}</span><span>{picked.blurb}</span></span></div>}
     {visible.map(({ loc: x, items }) => {
       const expanded = single || open.includes(x.id);
       return (<section key={x.id} aria-label={x.name}>
-        {!single && <div className="ghead"><LocalityArt loc={x} className="gthumb" /><span><span className="big name">{x.name}</span><span className="sub">{x.city} · {items.length} {items.length === 1 ? 'result' : 'results'}</span></span></div>}
+        {!single && <div className="ghead"><LocScene loc={x} className="gthumb" width={250} /><span><span className="big name">{x.name}</span><span className="sub">{x.city} · {items.length} {items.length === 1 ? 'result' : 'results'}</span></span></div>}
         {(expanded ? items : items.slice(0, 3)).map((l, i) => <Row key={l.id} l={l} s={scores[l.id]} i={i} showLoc={false} />)}
         {!expanded && items.length > 3 && <button className="ghost" onClick={() => setOpen([...open, x.id])}>Show all {items.length}</button>}
       </section>);

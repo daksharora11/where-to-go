@@ -7,7 +7,8 @@ import { useLive, lineText, ago, CROWD, PARKING, DEALS, SALES, MUSIC, AGES, MIX 
 import { Meter, Tag } from '@/lib/live-ui';
 import { db, useListings, useUser, useAdult } from '@/lib/supabase';
 import { Chips } from '@/lib/ui';
-import { Cover, LocalityArt } from '@/lib/art';
+import { Cover } from '@/lib/art';
+import { LocScene } from '@/lib/hub';
 import type { Area } from '@/lib/planner';
 import { Share } from '@/lib/share';
 
@@ -65,7 +66,7 @@ function Spot() {
   return (<>
     <Link className="ghost" href="/live/">&larr; All live</Link>
     <div className="hero">
-      {outlet ? <LocalityArt loc={{ id: outlet.id, name: outlet.name, city: outlet.city as Area, kind: outlet.indoor ? (outlet.id === 'eaton' ? 'skyline' : 'mall') : 'market', blurb: '' }} className="heroart" />
+      {outlet ? <LocScene photoKey={`shop:${outlet.id}`} width={960} credit loc={{ id: outlet.id, name: outlet.name, city: outlet.city as Area, kind: outlet.indoor ? (outlet.id === 'eaton' ? 'skyline' : 'mall') : 'market', blurb: '' }} className="heroart" />
         : <Cover l={{ id, name, type: 'Night out', kind: 'event', music: ev?.music ?? row?.music ?? row?.occasion ?? '' }} wide className="heroart" />}
       <div className="herobar"><h1>{name}</h1>
       <b>{outlet ? `${outlet.city} · ${outlet.known}` : `${ev?.venue ?? row!.address}, ${ev?.city ?? row!.city}`}</b>

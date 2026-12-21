@@ -11,7 +11,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en-CA">
       <head><link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" /></head>
-      <body><main><Link className="me" href="/profile/">Profile</Link>{DEMO && <p className="demo">Demo mode: anything marked Sample is made up.</p>}{children}<p className="credit">Some places come from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"><u>OpenStreetMap contributors</u></a>. Weather by Open-Meteo.</p></main><Nav /></body>
+      <body><main><Link className="me" href="/profile/">Profile</Link>{DEMO && <p className="demo">Demo mode: anything marked Sample is made up.</p>}{children}<p className="credit">Some places come from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"><u>OpenStreetMap contributors</u></a>. Weather by Open-Meteo. Photos: <Link href="/credits/"><u>credits</u></Link>.</p></main><Nav /></body>
     </html>
   );
 }

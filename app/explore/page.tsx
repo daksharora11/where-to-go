@@ -57,7 +57,7 @@ function Inner() {
 
   return (<>
     <h1>Explore</h1>
-    <Link className="ghost" href="/post/">Post your party</Link>
+    <Link className="ghost" href="/post/">Post your party</Link> <Link className="ghost" href="/sports/">Sports &amp; outdoors</Link>
     <h2>What are you into?</h2>
     <CategoryTiles counts={counts} value={cat} onPick={(id) => { setCat(cat === id ? 'Any' : id); if (id === 'Parties') setLoc('Any'); jump(); }} />
     <Chips label="City" options={['Any', ...AREAS]} value={area} onPick={(a) => { setArea(a); setLoc('Any'); }} />

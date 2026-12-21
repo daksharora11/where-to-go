@@ -127,3 +127,8 @@ img.locart{width:100%;aspect-ratio:1.6;height:auto}
 img.gthumb{width:64px;height:40px}
 .pcredit{position:absolute;top:6px;right:6px;max-width:80%;font-size:10px;line-height:1.2;background:rgba(14,11,22,.72);color:#F4F1EA;padding:2px 6px;text-decoration:none}
 .credits li{margin:0 0 8px;list-style:none}.credits ul{padding:0}
+.fixtures{display:grid;gap:12px}
+.fixture{display:grid;grid-template-columns:96px 1fr;gap:12px;border:2px solid var(--ink,#0E0B16);background:var(--card);overflow:hidden}
+.fart{width:96px;height:100%;min-height:120px;object-fit:cover}
+.fbody{display:grid;gap:4px;padding:10px 10px 10px 0}
+.cat .catart[aria-label*="illustration"]{width:100%}

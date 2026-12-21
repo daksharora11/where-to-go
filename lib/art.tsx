@@ -169,3 +169,26 @@ export function LocalityArt({ loc, className = '' }: { loc: Locality; className?
     </svg>
   );
 }
+
+// Sports pictures, drawn in a 100 by 100 box.
+const SPORT_ICONS: Record<string, () => React.ReactElement> = {
+  hockey: () => (<g><path d="M26 14l30 54h-9L20 20z" fill={CREAM} /><path d="M50 68c6 0 20 0 26 6l-2 6H46z" fill={INK} /><path d="M74 20l-22 48" stroke={CREAM} strokeWidth="5" strokeLinecap="round" /><ellipse cx="30" cy="82" rx="12" ry="5" fill={INK} /><ellipse cx="30" cy="79" rx="12" ry="5" fill="#333" /></g>),
+  futsal: () => (<g><circle cx="50" cy="50" r="32" fill={CREAM} /><path d="M50 36l13 9-5 15H42l-5-15z" fill={INK} /><path d="M50 36V20M63 45l15-5M58 60l9 13M42 60l-9 13M37 45l-15-5" stroke={INK} strokeWidth="3" /></g>),
+  cricket: () => (<g><rect x="58" y="10" width="14" height="52" rx="4" transform="rotate(25 65 36)" fill={CREAM} /><rect x="70" y="52" width="6" height="26" rx="3" transform="rotate(25 73 65)" fill={INK} /><circle cx="30" cy="68" r="14" fill={RED} /><path d="M20 62q10 6 20 0M20 74q10-6 20 0" stroke={CREAM} strokeWidth="2" fill="none" /></g>),
+  basketball: () => (<g><circle cx="50" cy="52" r="30" fill="#F28A2E" /><path d="M20 52h60M50 22v60M28 30q22 22 0 44M72 30q-22 22 0 44" stroke={INK} strokeWidth="2.6" fill="none" /><rect x="30" y="8" width="40" height="8" rx="2" fill={CREAM} /></g>),
+  pickleball: () => (<g><rect x="22" y="12" width="40" height="50" rx="18" transform="rotate(-20 42 37)" fill={CREAM} /><rect x="42" y="56" width="9" height="28" rx="4" transform="rotate(-20 46 70)" fill={INK} /><circle cx="76" cy="66" r="12" fill={GOLD} />{[[72, 62], [78, 62], [75, 69], [80, 69], [71, 69]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.8" fill={INK} />)}</g>),
+  bowling: () => (<g><circle cx="38" cy="64" r="22" fill={INK} /><circle cx="32" cy="58" r="3" fill="#444" /><circle cx="42" cy="56" r="3" fill="#444" /><circle cx="38" cy="66" r="3" fill="#444" /><path d="M72 18c-6 6-6 14 0 20l-2 30h14l-2-30c6-6 6-14 0-20z" fill={CREAM} /><path d="M71 30h14" stroke={RED} strokeWidth="3" /></g>),
+  outdoors: () => (<g><path d="M8 80L38 28l20 34 12-18 22 36z" fill={INK} opacity=".85" /><path d="M32 40l6-10 6 10z" fill={CREAM} /><circle cx="76" cy="22" r="10" fill={GOLD} /><path d="M20 80h60" stroke={CREAM} strokeWidth="2" opacity=".6" /></g>),
+};
+export function SportArt({ sport, hue, className = '' }: { sport: string; hue: [string, string]; className?: string }) {
+  const id = `sp${sport}`;
+  const Icon = SPORT_ICONS[sport] ?? SPORT_ICONS.outdoors;
+  return (
+    <svg className={`cover ${className}`} viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice" role="img" aria-label={`${sport} illustration`}>
+      <defs><linearGradient id={id} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={hue[0]} /><stop offset="1" stopColor={hue[1]} /></linearGradient></defs>
+      <rect width="160" height="100" fill={`url(#${id})`} />
+      <circle cx="20" cy="14" r="42" fill="#fff" opacity=".14" /><circle cx="150" cy="96" r="46" fill={INK} opacity=".14" />
+      <g transform="translate(30 0)"><Icon /></g>
+    </svg>
+  );
+}

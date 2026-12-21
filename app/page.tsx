@@ -8,6 +8,7 @@ import { ratingOf } from '@/lib/reviews';
 import { OUTLETS, sampleParties } from '@/lib/demo';
 import { useLive, CROWD } from '@/lib/live';
 import { Tag } from '@/lib/live-ui';
+import { SportArt } from '@/lib/art';
 
 export default function Home() {
   const { list, scores, loading, error } = useListings();
@@ -33,6 +34,7 @@ export default function Home() {
     <Link className="btn" href="/plan/">Plan my hangout</Link>
     {!loading && !error && <><h2>Browse</h2>
       <CategoryTiles counts={counts} href={(id) => `/explore/?cat=${encodeURIComponent(id)}`} />
+      <div className="cats"><Link className="cat wide" href="/sports/"><SportArt sport="hockey" hue={['#2B6CB0', '#63B3ED']} className="catart" /><span className="catbar"><span className="big">Sports &amp; outdoors</span><span>Hockey, futsal, cricket, pickleball</span></span></Link></div>
       {topHubs.length > 0 && <><h2>Neighbourhoods</h2>
         <div className="locs">{topHubs.map(({ loc, n }) => <LocalityCard key={loc.id} loc={loc} count={n} href={`/explore/?loc=${loc.id}`} />)}</div></>}</>}
     {calm.length > 0 && <><h2>Least busy shopping now</h2>

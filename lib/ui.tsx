@@ -5,6 +5,7 @@ import type { Listing, Score } from './planner';
 import { Cover } from './art';
 import { localityOf } from './localities';
 import { ratingOf, priceLevel, type Rating } from './reviews';
+import { PulsePill } from './pulse-ui';
 
 export function Nav() {
   const p = usePathname();
@@ -27,7 +28,7 @@ export function Row({ l, s, href, showLoc = true }: { l: Listing; s?: Score; i?:
       <span className="vbody">
         <span className="big name">{l.name}</span>
         <span className="sub">{bits.join(' · ')}</span>
-        {l.kind === 'place' ? <Stars r={ratingOf(l, s)} /> : <span className="stars"><span className="tag">{l.adult_only ? '19+ party' : 'Event'}</span></span>}
+        {l.kind === 'place' ? <span className="stars"><Stars r={ratingOf(l, s)} /><PulsePill l={l} /></span> : <span className="stars"><span className="tag">{l.adult_only ? '19+ party' : 'Event'}</span></span>}
       </span>
       <span className="chev" aria-hidden="true">›</span>
     </Link>

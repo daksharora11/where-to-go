@@ -9,6 +9,7 @@ import { localityOf } from '@/lib/localities';
 import { ratingOf, sampleReviews, sampleBreakdown, tagsOf, priceLevel } from '@/lib/reviews';
 import { useFeed, postError, type Update } from '@/lib/buzz';
 import { ago } from '@/lib/live';
+import { PulseCard } from '@/lib/pulse-ui';
 
 function Place() {
   const id = useSearchParams().get('id');
@@ -59,6 +60,7 @@ function Place() {
         <div className="top"><b>{r.who}</b><span><span aria-label={`${r.stars} out of 5`}>{'★'.repeat(r.stars)}{'☆'.repeat(5 - r.stars)}</span> <i className="tag sample">Sample</i></span></div>
         <span>{r.text}</span><span className="sub">{r.when}</span></div>)}
     </>}
+    {l.kind === 'place' && <PulseCard l={l} />}
     <h2>Open right now?</h2>
     {recent.length ? recent.map((u) => <div className="box" key={u.id}>{u.body}<span className="sub">{ago(u.created_at)}</span></div>) : <p className="sub">No reports in the last 6 hours. Hours here are not verified, so check before you go.</p>}
     {user && feed.ready !== false ? <div className="chips">{['Closed early', 'Still open late', 'Kitchen closed', 'Long wait'].map((t) => <button key={t} className="chip" onClick={() => say(t)}>{t}</button>)}</div> : !user ? <Link className="ghost" href="/signin/">Sign in to report</Link> : null}

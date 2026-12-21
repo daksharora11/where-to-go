@@ -113,3 +113,12 @@ details.more[open]{padding-bottom:12px;display:flex;flex-direction:column;gap:10
 .cardart{width:calc(100% + 28px);margin:-12px -14px 4px;height:96px}
 .herobar b{font-size:14px}
 .hero h1,.herobar{overflow-wrap:anywhere}
+.pulse{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--ink)}
+.pulse i{width:9px;height:9px;border-radius:50%;background:var(--mute);display:inline-block}
+.pulse.c1 i,.pulse.c2 i{background:#35E0FF}.pulse.c3 i{background:#C6FF3D}.pulse.c4 i{background:#FFB020}.pulse.c5 i{background:#FF3D9A}
+.pulse.off{color:var(--mute);font-weight:600}
+.day{display:flex;align-items:flex-end;gap:3px;height:84px}
+.dbar{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;position:relative}
+.dbar i{display:block;width:100%;background:var(--violet);opacity:.55;min-height:4px}
+.dbar.now i{background:var(--lime);opacity:1}
+.dbar em{font-style:normal;font-size:9px;color:var(--mute);height:11px;white-space:nowrap}

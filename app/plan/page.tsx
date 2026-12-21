@@ -8,6 +8,9 @@ import { allowed, buildOptions, finish, makePlans, minutes, readRequest, type As
 import { Chips } from '@/lib/ui';
 import { useWeather } from '@/lib/weather';
 import { Share } from '@/lib/share';
+import { CROWD_WORD } from '@/lib/pulse';
+
+const TIMES = ['Afternoon', 'Evening', 'Late night'] as const;
 
 const BUDGETS: Record<string, number> = { $30: 30, $60: 60, $100: 100, 'No limit': 400 };
 const WANTS: [Kind, string][] = [['food', 'Food'], ['dessert', 'Dessert'], ['activity', 'Activity'], ['outdoor', 'Outdoors'], ['shop', 'Shopping'], ['night', 'Night out'], ['party', 'Party']];
@@ -50,7 +53,7 @@ export default function PlanPage() {
     const base = makePlans(pool, ask, liked);
     setBusy(true); setMsg('');
     const { data, error } = await db.functions.invoke('plan', { body: { request: text, answers: ask,
-      options: pool.slice(0, 25).map((o) => ({ id: o.id, name: o.name, city: o.city, kind: o.kind, price: o.price, travelMin: minutes(ask.area, o.city, ask.go), moods: o.moods, crowd: o.crowd })) } });
+      options: pool.slice(0, 25).map((o) => ({ id: o.id, name: o.name, city: o.city, area: o.loc, kind: o.kind, price: o.price, travelMin: minutes(ask.area, o.city, ask.go), moods: o.moods, crowd: o.crowdAt ? o.crowdAt(ask.time === 'Afternoon' ? 14 : ask.time === 'Evening' ? 18 : 22) : o.crowd, rating: o.ratingSample ? null : o.rating })) } });
     setBusy(false);
     // Only accept stops that exist, pass the rules and fit the budget.
     const picks = (data?.stops ?? []).flatMap((s: { id: string; why: string }) => { const o = pool.find((p) => p.id === s.id); return o ? [{ ...o, why: [String(s.why)] }] : []; }).slice(0, 3);
@@ -69,6 +72,8 @@ export default function PlanPage() {
     if (error || !data) return setMsg(error?.message?.includes('daily limit') ? 'You have shared enough plans for today.' : 'Group voting opens once phase4.sql is run (see README).');
     setGroupId(String(data));
   }
+  // One-tap changes to the plan you are looking at. Each reruns the matcher with one answer changed.
+  function tweak(label: string, patch: Partial<Ask>) { setSkipped([]); show({ ...result!.ask, ...patch }, []); setMsg(`Done: ${label}.`); }
   function swap(id: string) { const s = [...skipped, id]; setSkipped(s); show(result!.ask, s); }
 
   if (result) {
@@ -78,11 +83,24 @@ export default function PlanPage() {
       {!plan ? <><h1>No match yet</h1><p>Try a higher budget, another time of day or a different way of getting there.</p></> : <>
         <div className="chips">{result.plans.map((p, i) => <button key={p.title} className={`chip ${i === tab ? 'on' : ''}`} aria-pressed={i === tab} onClick={() => setTab(i)}>{p.title}</button>)}</div>
         <h1 style={{ fontSize: 34 }}>{plan.title}</h1>
+        <p className="sub">{[result.ask.who, `$${result.ask.budget >= 400 ? 'any' : result.ask.budget} each`, result.ask.time.toLowerCase(), `from ${result.ask.area}`, `${result.ask.stops} ${result.ask.stops === 1 ? 'stop' : 'stops'}`, result.ask.crowdWish !== 'Any' ? result.ask.crowdWish.toLowerCase() : ''].filter(Boolean).join(' · ')}</p>
+        {plan.story && <p>{plan.story}</p>}
         <p className="sub">{plan.note} About ${plan.total} each including travel.</p>
+        <fieldset><legend>Tweak it</legend><div className="chips">
+          <button className="chip" onClick={() => tweak('cheaper', { budget: Math.max(20, Math.round(plan.total * 0.7)) })}>Cheaper</button>
+          <button className="chip" onClick={() => tweak('quieter', { crowdWish: 'Quiet' })}>Quieter</button>
+          <button className="chip" onClick={() => tweak('livelier', { crowdWish: 'Buzzing' })}>Livelier</button>
+          <button className="chip" onClick={() => tweak('closer to home', { sameCity: true })}>Stay in {result.ask.area}</button>
+          <button className="chip" disabled={result.ask.stops >= 3} onClick={() => tweak('one more stop', { stops: Math.min(3, result.ask.stops + 1) })}>One more stop</button>
+          <button className="chip" disabled={result.ask.stops <= 1} onClick={() => tweak('one fewer stop', { stops: Math.max(1, result.ask.stops - 1) })}>One fewer</button>
+          {result.ask.time !== 'Late night' && <button className="chip" onClick={() => tweak('later in the day', { time: TIMES[TIMES.indexOf(result.ask.time) + 1] })}>Later</button>}
+          {!result.ask.indoorOnly && <button className="chip" onClick={() => tweak('indoors only', { indoorOnly: true })}>Indoors</button>}
+        </div></fieldset>
         {plan.stops.map((s, i) => <div key={s.id} className="box">
-          {i > 0 && <span className="sub">About {s.legMin ?? minutes(plan.stops[i - 1].city, s.city, result.ask.go)} min from the last stop{s.rush ? ' (rush hour traffic)' : ''}</span>}
+          {i > 0 && <span className="sub">{s.walk ? 'A short walk from the last stop (about 5 min)' : `About ${s.legMin ?? minutes(plan.stops[i - 1].city, s.city, result.ask.go)} min from the last stop${s.rush ? ' (rush hour traffic)' : ''}`}</span>}
           <Link href={s.href}><span className="big name">{s.at} · {s.name}</span></Link>
-          <span>{s.city} · {s.priceKnown ? (s.price === 0 ? 'Free' : `from $${s.price}`) : `about $${s.price} (estimate)`}</span>
+          <span>{s.loc ? `${s.loc}, ${s.city}` : s.city} · {s.priceKnown ? (s.price === 0 ? 'Free' : `from $${s.price}`) : `about $${s.price} (estimate)`}</span>
+          {s.crowdThen ? <span className="sub">Expected crowd around {s.at}: <b>{CROWD_WORD[s.crowdThen]}</b> <i className="tag sample">Sample</i></span> : null}
           <span className="sub">{s.why.slice(0, 3).join(' · ')}</span>
           {result.ask.go === 'Transit' && s.rail && <span className="sub">{s.rail}</span>}
           <div className="chips"><button className="chip" onClick={() => swap(s.id)}>Swap</button><button className="chip" onClick={() => rate(s.kind, 1)}>More like this</button><button className="chip" onClick={() => rate(s.kind, -1)}>Less</button></div>

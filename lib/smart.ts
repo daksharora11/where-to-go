@@ -2,19 +2,21 @@
 import { AREAS, travelMinutes, TRAVEL_COST, type Area, type Listing, type Score } from './planner';
 import { OUTLETS, sampleParties, DEMO, seeded, torontoNow } from './demo';
 import { CROWD, type Live } from './live';
+import { crowdAt, placePulse, CROWD_WORD } from './pulse';
+import { localityOf } from './localities';
 
 export type Kind = 'food' | 'dessert' | 'activity' | 'outdoor' | 'night' | 'shop' | 'party';
 export type Option = {
   id: string; name: string; city: string; kind: Kind; moods: string[]; goodFor: string[]; price: number; priceKnown: boolean;
-  rail?: string; indoor: boolean; adult: boolean; times: Time[]; crowd: number | null; crowdSample: boolean; rating: number | null; ratingSample: boolean; href: string; talk: boolean;
+  rail?: string; loc?: string; crowdAt?: (hour: number) => number | null; indoor: boolean; adult: boolean; times: Time[]; crowd: number | null; crowdSample: boolean; rating: number | null; ratingSample: boolean; href: string; talk: boolean;
 };
 export type Time = 'Afternoon' | 'Evening' | 'Late night';
 export type Ask = {
   area: Area; who: 'Solo' | 'Date' | 'Friends' | 'Family'; wants: Kind[]; mood: string; budget: number; go: string; time: Time;
-  stops: number; crowdWish: 'Any' | 'Quiet' | 'Buzzing'; indoorOnly: boolean; noDrinking: boolean; adult: boolean; avoid: Kind[];
+  stops: number; crowdWish: 'Any' | 'Quiet' | 'Buzzing'; sameCity?: boolean; indoorOnly: boolean; noDrinking: boolean; adult: boolean; avoid: Kind[];
 };
-export type Stop = Option & { why: string[]; at: string; legMin?: number; rush?: boolean };
-export type Plan = { title: string; note: string; stops: Stop[]; total: number };
+export type Stop = Option & { why: string[]; at: string; legMin?: number; rush?: boolean; walk?: boolean; crowdThen?: number | null };
+export type Plan = { title: string; note: string; stops: Stop[]; total: number; story?: string };
 
 const DRIVE_EXTRA: Record<string, number[]> = { 'Halton Hills': [25, 30, 50, 40] };
 export const minutes = (from: Area | string, to: string, go: string) => {
@@ -43,7 +45,8 @@ export function buildOptions(listings: Listing[], scores: Record<string, Score>,
     const kind = l.kind === 'event' ? 'party' : kindOf(l);
     return { id: l.id, name: l.name, city: l.city, kind, moods: l.moods, goodFor: l.good_for, price: l.price_from ?? GUESS[kind], priceKnown: l.price_from !== null,
       indoor: l.indoor, adult: l.adult_only || kind === 'party', times: TIMES[kind], ...rating(l.id, scores[l.id]?.score),
-      ...(l.kind === 'event' ? crowdOf(`party:${l.id}`) : { crowd: null, crowdSample: false }),
+      ...(l.kind === 'event' ? crowdOf(`party:${l.id}`) : { crowd: placePulse(l)?.crowd ?? null, crowdSample: DEMO }),
+      ...(l.kind === 'place' ? { loc: ((x) => (x.id.startsWith('more-') ? undefined : x.name))(localityOf(l)), crowdAt: (h: number) => crowdAt(l, h) } : {}),
       href: l.kind === 'event' ? `/spot/?id=party:${l.id}` : `/place/?id=${l.id}`, talk: ['food', 'dessert', 'outdoor'].includes(kind) || /cafe|snakes|pottery/i.test(l.name) };
   });
   const malls = OUTLETS.map((o): Option => ({ id: `shop:${o.id}`, name: o.name, city: o.city, kind: 'shop', moods: o.id === 'yorkdale' ? ['Fancy', 'New'] : ['Chill', 'New'], goodFor: ['Solo', 'Friends', 'Family', 'Date'],
@@ -79,7 +82,7 @@ export function readRequest(text: string): Partial<Ask> {
 
 export function allowed(o: Option, a: Ask) {
   return (a.adult || !o.adult) && (!a.indoorOnly || o.indoor) && (!a.noDrinking || (o.kind !== 'night' && o.kind !== 'party')) && !a.avoid.includes(o.kind) &&
-    o.times.includes(a.time) && (a.time !== 'Late night' || o.city === a.area || (a.go !== 'Transit' && minutes(a.area, o.city, a.go) <= 25)) && (a.go !== 'Walk' || o.city === a.area) && minutes(a.area, o.city, a.go) <= (a.go === 'Transit' ? 80 : 45) &&
+    o.times.includes(a.time) && (a.time !== 'Late night' || o.city === a.area || (a.go !== 'Transit' && minutes(a.area, o.city, a.go) <= 25)) && (a.go !== 'Walk' || o.city === a.area) && (!a.sameCity || o.city === a.area) && minutes(a.area, o.city, a.go) <= (a.go === 'Transit' ? 80 : 45) &&
     o.price <= a.budget - (TRAVEL_COST[a.go] ?? 0);
 }
 
@@ -91,10 +94,11 @@ export function score(o: Option, a: Ask, liked: Record<string, number>) {
   if (o.goodFor.includes(a.who)) { s += 2; why.push(a.who === 'Solo' ? 'Fine to do alone' : `Works for ${a.who === 'Date' ? 'a date' : a.who.toLowerCase()}`); }
   else s -= 2;
   if (a.who === 'Date' && o.talk) { s += 1; why.push('Easy to talk'); }
-  if (o.crowd !== null && a.crowdWish !== 'Any') {
-    const good = a.crowdWish === 'Quiet' ? o.crowd <= 2.5 : o.crowd >= 3;
+  const crowd = o.crowdAt ? o.crowdAt(HOUR[a.time]) : o.crowd;
+  if (crowd !== null && a.crowdWish !== 'Any') {
+    const good = a.crowdWish === 'Quiet' ? crowd <= 2.5 : crowd >= 3;
     s += good ? 3 : -3;
-    if (good) why.push(`${CROWD[Math.round(o.crowd)]} right now${o.crowdSample ? ' (sample)' : ''}`);
+    if (good) why.push(`${CROWD[Math.round(crowd)]} ${o.crowdAt ? `around ${clock(HOUR[a.time]).replace(':00', '')}` : 'right now'}${o.crowdSample ? ' (sample)' : ''}`);
   }
   if (o.rating !== null) { s += (o.rating - 3) * (o.ratingSample ? 0.4 : 1.5); if (!o.ratingSample && o.rating >= 4) why.push(`Rated ${o.rating}`); }
   const mins = minutes(a.area, o.city, a.go);
@@ -115,26 +119,47 @@ export function finish(picks: (Option & { why: string[] })[], a: Ask, title: str
   let h = HOUR[a.time], anyRush = false;
   const weekday = torontoNow().getDay();
   const stops = picks.map((p, i) => {
-    let legMin: number | undefined, rush = false;
+    let legMin: number | undefined, rush = false, walk = false;
     if (i) {
       h += 1.5;
       legMin = minutes(picks[i - 1].city, p.city, a.go);
-      rush = a.go !== 'Transit' && picks[i - 1].city !== p.city && isRush(h, weekday);
+      if (p.loc && p.loc === picks[i - 1].loc) { legMin = 5; walk = true; }
+      rush = a.go !== 'Transit' && !walk && picks[i - 1].city !== p.city && isRush(h, weekday);
       if (rush) { legMin = Math.round(legMin * 1.5); anyRush = true; }
       h += legMin / 60;
     }
-    return { ...p, at: clock(h), legMin, rush };
+    return { ...p, at: clock(h), legMin, rush, walk, crowdThen: p.crowdAt ? p.crowdAt(h) : null };
   });
   const last = stops[stops.length - 1];
   const late = last && h >= 22 && minutes(a.area, last.city, a.go) > 25;
-  const extra = [anyRush ? 'Expect heavy traffic between stops at rush hour.' : '', late ? 'This ends late and far from where you start, so plan your ride home.' : ''].filter(Boolean).join(' ');
-  return { title, note: extra ? `${note} ${extra}` : note, stops, total: Math.round(picks.reduce((n, p) => n + p.price, 0) + (TRAVEL_COST[a.go] ?? 0)) };
+  const busy = a.crowdWish === 'Quiet' && stops.some((s) => (s.crowdThen ?? 0) >= 4);
+  const extra = [busy ? 'Nothing calmer fits at that hour. A different time of day would be quieter.' : '', anyRush ? 'Expect heavy traffic between stops at rush hour.' : '', late ? 'This ends late and far from where you start, so plan your ride home.' : ''].filter(Boolean).join(' ');
+  const total = Math.round(picks.reduce((n, p) => n + p.price, 0) + (TRAVEL_COST[a.go] ?? 0));
+  return { title, note: extra ? `${note} ${extra}` : note, stops, total, story: story(stops, total) };
+}
+
+/** Reads the plan out loud in plain sentences, using only facts we have (times, walks, crowd, rating). */
+export function story(stops: Stop[], total: number): string {
+  const bits = stops.map((s, i) => {
+    const where = s.loc ?? s.city;
+    const crowd = s.crowdThen ? ` It should be ${CROWD_WORD[s.crowdThen].toLowerCase()} by then${s.crowdAt ? ' (sample)' : ''}.` : '';
+    const rated = s.rating !== null && !s.ratingSample && s.rating >= 4 ? ` Members rate it ${s.rating}.` : '';
+    const lead = i === 0 ? `Start at ${s.name} in ${where} around ${s.at}.`
+      : s.walk ? `Then it is a short walk to ${s.name}, still in ${where}, around ${s.at}.`
+      : `Then head to ${s.name} in ${where}, about ${s.legMin} minutes away, around ${s.at}.`;
+    return `${lead}${crowd}${rated}`;
+  });
+  return `${bits.join(' ')} Roughly $${total} each.`;
 }
 
 /** Three different plans: best fit, lightest on the wallet, and something off your usual path. */
 export function makePlans(options: Option[], a: Ask, liked: Record<string, number> = {}, skip: string[] = []): Plan[] {
   const cap = a.budget - (TRAVEL_COST[a.go] ?? 0);
-  const ranked = options.filter((o) => allowed(o, a) && !skip.includes(o.id)).map((o) => ({ ...o, ...score(o, a, liked) })).sort((x, y) => y.s - x.s || x.name.localeCompare(y.name));
+  let ranked = options.filter((o) => allowed(o, a) && !skip.includes(o.id)).map((o) => ({ ...o, ...score(o, a, liked) })).sort((x, y) => y.s - x.s || x.name.localeCompare(y.name));
+  // "Quiet" is a rule, not a nudge: drop places expected to be busy at that hour, as long as enough calmer ones remain.
+  const hourNow = HOUR[a.time];
+  const crowdFor = (o: Option) => (o.crowdAt ? o.crowdAt(hourNow) : o.crowd);
+  if (a.crowdWish === 'Quiet') { const need = Math.max(2, a.stops); for (const max of [2, 3]) { const calm = ranked.filter((o) => (crowdFor(o) ?? 0) <= max); if (calm.length >= need) { ranked = calm; break; } } }
   const used = new Set<string>();
   const assemble = (order: typeof ranked) => {
     const picks: typeof ranked = [];
@@ -143,7 +168,13 @@ export function makePlans(options: Option[], a: Ask, liked: Record<string, numbe
       picks.every((p) => minutes(p.city, o.city, a.go) <= (a.go === 'Transit' ? 50 : 30));
     const take = (o: (typeof ranked)[number] | undefined) => { if (o && picks.length < a.stops) { picks.push(o); spent += o.price; } };
     for (const k of a.wants) take(order.find((o) => o.kind === k && fits(o))); // cover what was asked for first
-    for (const o of order) if (fits(o)) take(o);
+    for (;;) { // then fill the rest, preferring a spot in the same neighbourhood as the last stop when it is nearly as good
+      if (picks.length >= a.stops) break;
+      const cand = order.filter(fits);
+      if (!cand.length) break;
+      const last = picks[picks.length - 1];
+      take((last?.loc ? cand.find((o) => o.loc === last.loc && o.s >= cand[0].s - 3) : undefined) ?? cand[0]);
+    }
     return picks.sort((x, y) => ORDER.indexOf(x.kind) - ORDER.indexOf(y.kind));
   };
   const plans: Plan[] = [];

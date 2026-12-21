@@ -7,6 +7,8 @@ import { Meter, Tag } from '@/lib/live-ui';
 import { RareDeals } from '@/lib/deals-ui';
 import { useListings, useAdult } from '@/lib/supabase';
 import { Chips } from '@/lib/ui';
+import { Cover, LocalityArt } from '@/lib/art';
+import type { Area } from '@/lib/planner';
 
 const when = (d: string) => (d === new Date().toLocaleDateString('en-CA') ? 'Tonight' : new Date(`${d}T12:00`).toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric' }));
 
@@ -16,7 +18,7 @@ export default function LivePage() {
   const [adult, setAdult] = useAdult();
   const [tab, setTab] = useState('Shopping');
   const [sort, setSort] = useState('Least busy');
-  const events = list.filter((l) => l.kind === 'event').map((l) => ({ id: l.id, name: l.name, venue: l.address, city: l.city, date: l.event_date ?? '', price: l.price_from, music: l.occasion ?? '' }));
+  const events = list.filter((l) => l.kind === 'event').map((l) => ({ id: l.id, name: l.name, venue: l.address, city: l.city, date: l.event_date ?? '', price: l.price_from, music: l.music ?? l.occasion ?? '' }));
   const parties = [...events, ...sampleParties()].sort((a, b) => a.date.localeCompare(b.date));
   const outlets = [...OUTLETS].sort((a, b) => {
     const [x, y] = [live.get(`shop:${a.id}`), live.get(`shop:${b.id}`)];
@@ -33,6 +35,7 @@ export default function LivePage() {
       <Chips label="Sort by" options={['Least busy', 'Best deals']} value={sort} onPick={setSort} />
       {outlets.map((o) => { const l = live.get(`shop:${o.id}`); return (
         <Link className="card" key={o.id} href={`/spot/?id=shop:${o.id}`}>
+          <LocalityArt loc={{ id: o.id, name: o.name, city: o.city as Area, kind: o.indoor ? (o.id === 'eaton' ? 'skyline' : 'mall') : 'market', blurb: '' }} className="cardart" />
           <span className="cardtop"><span className="big name">{o.name}</span><Tag l={l} /></span>
           <span className="sub">{o.city} · {l?.sale ?? o.known}</span>
           {!l?.closed && <>
@@ -46,6 +49,7 @@ export default function LivePage() {
     {tab === 'Parties' && (!adult ? <><p>Party listings are 19+.</p><button className="btn" onClick={() => setAdult(true)}>I am 19 or older</button></> :
       parties.map((p) => { const id = `party:${p.id}`; const l = live.get(id); const tonight = when(p.date) === 'Tonight'; return (
         <Link className="card" key={p.id} href={`/spot/?id=${id}`}>
+          <Cover l={{ id: String(p.id), name: p.name, type: 'Night out', kind: 'event', music: p.music }} wide className="cardart" />
           <span className="cardtop"><span className="big name">{p.name}</span>{tonight ? <Tag l={l} /> : <span className="tag">{when(p.date)}</span>}</span>
           <span className="sub">{p.venue}{p.venue ? ', ' : ''}{p.city} · {p.music}{p.price === null ? '' : ` · $${p.price}`}{'sample' in p ? ' · sample event' : ''}</span>
           {tonight && <><Meter label="Crowd" value={l?.crowd ?? null} text={l?.crowd ? CROWD[Math.round(l.crowd)] : '-'} /><Meter label="DJ" value={l?.dj ?? null} /><Meter label="Vibe" value={l?.vibe ?? null} /></>}

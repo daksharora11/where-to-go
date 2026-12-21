@@ -2,6 +2,9 @@
 import Link from 'next/link';
 import { useListings, useAdult } from '@/lib/supabase';
 import { Row } from '@/lib/ui';
+import { CATS, CategoryTiles, LocalityCard } from '@/lib/hub';
+import { localityOf, type Locality } from '@/lib/localities';
+import { ratingOf } from '@/lib/reviews';
 import { OUTLETS, sampleParties } from '@/lib/demo';
 import { useLive, CROWD } from '@/lib/live';
 import { Tag } from '@/lib/live-ui';
@@ -9,7 +12,14 @@ import { Tag } from '@/lib/live-ui';
 export default function Home() {
   const { list, scores, loading, error } = useListings();
   const [adult] = useAdult();
-  const top = list.filter((l) => adult || !l.adult_only).sort((a, b) => (scores[b.id]?.score ?? 0) - (scores[a.id]?.score ?? 0)).slice(0, 4);
+  const today0 = new Date().toLocaleDateString('en-CA');
+  const seen = list.filter((l) => (adult || !l.adult_only) && (!l.event_date || l.event_date >= today0));
+  const rate = (l: (typeof list)[number]) => ratingOf(l, scores[l.id])?.value ?? 0;
+  const top = seen.filter((l) => l.kind === 'place').sort((a, b) => rate(b) - rate(a) || a.name.localeCompare(b.name)).slice(0, 4);
+  const counts = Object.fromEntries(CATS.map((c) => [c.id, seen.filter((l) => (c.id === 'Parties' ? l.kind === 'event' : l.kind === 'place' && l.type === c.id)).length]));
+  const hubs = new Map<string, { loc: Locality; n: number }>();
+  for (const l of seen) if (l.kind === 'place') { const x = localityOf(l); if (x.id.startsWith('more-')) continue; const e = hubs.get(x.id) ?? { loc: x, n: 0 }; e.n++; hubs.set(x.id, e); }
+  const topHubs = [...hubs.values()].sort((a, b) => b.n - a.n || a.loc.name.localeCompare(b.loc.name)).slice(0, 8);
   const live = useLive();
   const today = new Date().toLocaleDateString('en-CA');
   const calm = OUTLETS.map((o) => ({ o, l: live.get(`shop:${o.id}`) })).filter((x) => x.l && !x.l.closed).sort((a, b) => a.l!.crowd! - b.l!.crowd!).slice(0, 2);
@@ -21,6 +31,10 @@ export default function Home() {
         <Link key={v} className={`tile big ${c}`} style={{ gridColumn: `span ${n}` }} href={`/quick/?v=${v}`}>{t}</Link>)}
     </div>
     <Link className="btn" href="/plan/">Plan my hangout</Link>
+    {!loading && !error && <><h2>Browse</h2>
+      <CategoryTiles counts={counts} href={(id) => `/explore/?cat=${encodeURIComponent(id)}`} />
+      {topHubs.length > 0 && <><h2>Neighbourhoods</h2>
+        <div className="locs">{topHubs.map(({ loc, n }) => <LocalityCard key={loc.id} loc={loc} count={n} href={`/explore/?loc=${loc.id}`} />)}</div></>}</>}
     {calm.length > 0 && <><h2>Least busy shopping now</h2>
       {calm.map(({ o, l }) => <Link className="card" key={o.id} href={`/spot/?id=shop:${o.id}`}><span className="cardtop"><span className="big name">{o.name}</span><Tag l={l} /></span><span className="sub">{CROWD[Math.round(l!.crowd!)]} · {l!.sale}</span></Link>)}</>}
     {next.length > 0 && <><h2>Coming up</h2>

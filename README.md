@@ -116,3 +116,9 @@ Signed-in people then see a "Post your party" link on Explore. Posts go live rig
 
 ## Admin: publish hidden places
 Admin now has a "Publish hidden places" box. One button makes live the hidden imports that have a street address and their own website. Another makes every hidden listing live. Both ask you to confirm first.
+
+## Neighbourhoods, pictures and sample data
+
+- **Neighbourhoods:** `lib/localities.ts` places each venue in a named area (Square One, Kensington Market, Yorkdale and so on) from its street address and name. It is rule based, so a few places can land in the wrong area, and places with no address show under "More in {city}". Fix a rule by editing that file.
+- **Pictures:** `lib/art.tsx` draws an illustrated cover for every place, party and neighbourhood. These are drawings, not photos, so there are no copyright issues. Real photos can replace them later.
+- **Sample reviews and ratings:** `lib/reviews.ts` makes up ratings and reviews so the app looks lived in. Each one carries a dashed "Sample" tag. Real ratings always win over sample ones. To remove all sample content, set the GitHub variable `NEXT_PUBLIC_DEMO` to `off` and redeploy. Do this before a public launch.

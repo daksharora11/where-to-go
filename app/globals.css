@@ -66,3 +66,50 @@ section{display:flex;flex-direction:column;gap:10px}
 .quick{display:flex;flex-direction:column;gap:8px}.taps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.tap{font:inherit;font-weight:700;color:var(--on);background:var(--lime);border:0;min-height:64px;cursor:pointer}.tap:nth-child(2){background:var(--cyan)}.tap:nth-child(3){background:var(--pink)}.tap:disabled{opacity:.5}
 .pct.plain{background:var(--card);color:var(--ink);border:2px solid var(--line)}
 .credit{font-size:11px;color:var(--mute);margin:24px 0 0}
+/* Pictures, category tiles, neighbourhood cards and richer rows */
+.cover{display:block}
+.vrow{grid-template-columns:76px minmax(0,1fr) 18px;gap:12px;padding-top:12px}
+.thumb{width:76px;height:76px}
+.vbody{display:flex;flex-direction:column;gap:3px;min-width:0}
+.vbody .name{font-size:19px;overflow-wrap:anywhere}
+.stars{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--mute)}
+.stars b{color:var(--ink)}.stars.big{font-size:16px}
+.stars .tag{padding:0 5px;font-size:10px}
+.chev{font-size:28px;line-height:1;color:var(--mute);text-align:center}
+.cats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cat{position:relative;aspect-ratio:1.45;padding:0;border:3px solid transparent;overflow:hidden;background:var(--card);display:block;text-align:left;color:inherit}
+.cat.wide{grid-column:span 2;aspect-ratio:3.3}
+.cat.on{border-color:var(--ink);box-shadow:0 0 0 2px var(--violet)}
+.catart{position:absolute;inset:0;width:100%;height:100%}
+.catbar{position:absolute;left:0;right:0;bottom:0;padding:22px 10px 8px;background:linear-gradient(transparent,rgba(14,11,22,.9));color:#F4F1EA;display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12px}
+.catbar .big{font-size:21px}
+.locs{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:8px;margin-right:-18px;padding-right:18px}
+.loc{flex:0 0 156px;scroll-snap-align:start;background:var(--card);border:3px solid transparent;padding:0 0 8px;text-align:left;display:flex;flex-direction:column;gap:4px;overflow:hidden;color:inherit}
+.loc.on{border-color:var(--ink);box-shadow:0 0 0 2px var(--violet)}
+.locart{width:100%;height:auto;aspect-ratio:1.6}
+.locname{font:400 17px/1.1 Anton,Impact,sans-serif;text-transform:uppercase;padding:0 8px;overflow-wrap:anywhere}
+.loc .sub{padding:0 8px}
+details.more{border:2px solid var(--line);padding:0 12px}
+details.more summary{min-height:46px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+details.more[open]{padding-bottom:12px;display:flex;flex-direction:column;gap:10px}
+.anchor{scroll-margin-top:12px}
+.count{display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:14px}
+.link{background:none;border:0;text-decoration:underline;font-weight:700;padding:8px;min-height:44px}
+.banner{position:relative;aspect-ratio:2.6;overflow:hidden}
+.bannerart{position:absolute;inset:0;width:100%;height:100%}
+.ghead{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:center;margin-top:6px}
+.gthumb{width:64px;height:40px}
+.hero{position:relative;aspect-ratio:2.1;overflow:hidden}
+.heroart{position:absolute;inset:0;width:100%;height:100%}
+.hero h1{font-size:34px;color:#F4F1EA}
+.herobar{position:absolute;left:0;right:0;bottom:0;padding:34px 14px 12px;background:linear-gradient(transparent,rgba(14,11,22,.92));color:#F4F1EA;display:flex;flex-direction:column;gap:2px}
+.photos{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;margin-right:-18px;padding-right:18px}
+.photo{flex:0 0 150px;height:100px;position:relative;scroll-snap-align:start;overflow:hidden}
+.photo svg{position:absolute;inset:0;width:100%;height:100%}
+.review{background:var(--card);padding:12px 14px;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.review .top{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.pills{display:flex;flex-wrap:wrap;gap:4px}
+.pill{font-size:12px;font-weight:700;border:2px solid var(--line);padding:2px 8px}
+.cardart{width:calc(100% + 28px);margin:-12px -14px 4px;height:96px}
+.herobar b{font-size:14px}
+.hero h1,.herobar{overflow-wrap:anywhere}

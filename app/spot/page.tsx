@@ -7,6 +7,8 @@ import { useLive, lineText, ago, CROWD, PARKING, DEALS, SALES, MUSIC, AGES, MIX 
 import { Meter, Tag } from '@/lib/live-ui';
 import { db, useListings, useUser, useAdult } from '@/lib/supabase';
 import { Chips } from '@/lib/ui';
+import { Cover, LocalityArt } from '@/lib/art';
+import type { Area } from '@/lib/planner';
 import { Share } from '@/lib/share';
 
 type Vote = Record<string, string>;
@@ -62,10 +64,13 @@ function Spot() {
 
   return (<>
     <Link className="ghost" href="/live/">&larr; All live</Link>
-    <div className={`block ${party ? 'pink' : 'cyan'}`}><h1 style={{ fontSize: 38 }}>{name}</h1>
+    <div className="hero">
+      {outlet ? <LocalityArt loc={{ id: outlet.id, name: outlet.name, city: outlet.city as Area, kind: outlet.indoor ? (outlet.id === 'eaton' ? 'skyline' : 'mall') : 'market', blurb: '' }} className="heroart" />
+        : <Cover l={{ id, name, type: 'Night out', kind: 'event', music: ev?.music ?? row?.music ?? row?.occasion ?? '' }} wide className="heroart" />}
+      <div className="herobar"><h1>{name}</h1>
       <b>{outlet ? `${outlet.city} · ${outlet.known}` : `${ev?.venue ?? row!.address}, ${ev?.city ?? row!.city}`}</b>
       {outlet?.rail && <b>{outlet.rail}</b>}
-      {party && <b>{date === today ? 'Tonight' : new Date(`${date}T12:00`).toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric' })}{ev ? ` · ${ev.time} · $${ev.price} · ${ev.music}` : ''}</b>}</div>
+      {party && <b>{date === today ? 'Tonight' : new Date(`${date}T12:00`).toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric' })}{ev ? ` · ${ev.time} · $${ev.price} · ${ev.music}` : ''}</b>}</div></div>
     {happening && <div className="quick">
       {live.ready === false ? <div className="box">Voting opens once the live database file is added.</div> : !user ? <Link className="btn" href="/signin/">Sign in to report</Link> : <>
         <b>How busy is it? One tap sends it.</b>

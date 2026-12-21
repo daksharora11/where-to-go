@@ -10,6 +10,7 @@ import { ratingOf, sampleReviews, sampleBreakdown, tagsOf, priceLevel } from '@/
 import { useFeed, postError, type Update } from '@/lib/buzz';
 import { ago } from '@/lib/live';
 import { PulseCard } from '@/lib/pulse-ui';
+import { Heart, MapsLink, AddToCal } from '@/lib/saved';
 
 function Place() {
   const id = useSearchParams().get('id');
@@ -43,6 +44,7 @@ function Place() {
       <b className="big" style={{ fontSize: 22 }}>{price(l)}{l.event_date ? ` · ${l.event_date}` : ''}</b></div>
     <div className="pills">{[priceLevel(l), l.music ?? '', ...tagsOf(l)].filter(Boolean).map((t) => <span className="pill" key={t}>{t}</span>)}</div>
     <p className="sub">{[l.price_note, l.indoor ? 'Indoors' : 'Outdoors', 'Check hours before you go.'].filter(Boolean).join(' · ')}</p>
+    <div className="actions"><Heart k={`l:${l.id}`} name={l.name} /><MapsLink parts={[l.name, l.address, l.city, 'Ontario']} />{l.event_date && <AddToCal e={{ id: l.id, title: l.name, start: l.event_date, where: [l.address, l.city].filter(Boolean).join(', '), note: l.price_note, url: l.source_url }} />}</div>
     <h2>Photos</h2>
     <div className="photos">{[0, 1, 2].map((v) => <div className="photo" key={v}><Cover l={l} variant={v} wide /></div>)}</div>
     <span className="sub">Illustrations for now. Member photos will go here.</span>

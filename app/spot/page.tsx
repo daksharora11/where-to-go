@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { Heart, MapsLink, AddToCal } from '@/lib/saved';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { OUTLETS, sampleParties, typicalCrowd, DEMO } from '@/lib/demo';
@@ -79,6 +80,7 @@ function Spot() {
       </>}
       {msg && <p role="status">{msg}</p>}
     </div>}
+    <div className="actions"><Heart k={party ? `p:${key}` : `o:${key}`} name={name} /><MapsLink parts={[ev ? ev.venue : name, ev ? ev.city : outlet ? outlet.city : row ? row.city : '', 'Ontario']} />{ev && <AddToCal e={{ id: ev.id, title: ev.name, start: ev.date, time: ev.time, where: `${ev.venue}, ${ev.city}`, note: ev.blurb }} />}</div>
     <div className="chips"><Share text={l && !l.sample && l.crowd ? `${name} is ${CROWD[Math.round(l.crowd)].toLowerCase()} right now.` : `Check how busy ${name} is.`} label={party ? 'Share this party' : 'Share this spot'} /></div>
     {ev && <><p>{ev.blurb} <span className="tag sample">Sample event</span></p><p className="sub">{ev.tips.join(' · ')}</p></>}
     {(ev || row?.lineup) && <><h2>Lineup</h2>{ev ? ev.lineup.map(([t, n]) => <div className="line" key={t}><span>{t}</span><b>{n}</b></div>) : <p>{row!.lineup}</p>}</>}

@@ -1,5 +1,8 @@
 'use client';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { SPORT_EVENTS } from '@/lib/sports-events';
 import { useListings, useAdult } from '@/lib/supabase';
 import { Row } from '@/lib/ui';
 import { CATS, CategoryTiles, LocalityCard } from '@/lib/hub';
@@ -22,11 +25,19 @@ export default function Home() {
   for (const l of seen) if (l.kind === 'place') { const x = localityOf(l); if (x.id.startsWith('more-')) continue; const e = hubs.get(x.id) ?? { loc: x, n: 0 }; e.n++; hubs.set(x.id, e); }
   const topHubs = [...hubs.values()].sort((a, b) => b.n - a.n || a.loc.name.localeCompare(b.loc.name)).slice(0, 8);
   const live = useLive();
+  const router = useRouter();
+  const [q, setQ] = useState('');
+  const in14 = new Date(Date.now() + 14 * 864e5).toLocaleDateString('en-CA');
+  const sportsSoon = SPORT_EVENTS.filter((e) => e.kind !== 'League' && e.kind !== 'Drop-in' && (e.end ?? e.start) >= today0 && e.start <= in14).sort((a, b) => a.start.localeCompare(b.start)).slice(0, 3);
   const today = new Date().toLocaleDateString('en-CA');
   const calm = OUTLETS.map((o) => ({ o, l: live.get(`shop:${o.id}`) })).filter((x) => x.l && !x.l.closed).sort((a, b) => a.l!.crowd! - b.l!.crowd!).slice(0, 2);
   const next = adult ? sampleParties().filter((p) => p.date >= today).slice(0, 2) : [];
   return (<>
     <h1 style={{ fontSize: 64 }}>What&apos;s<br />the vibe?</h1>
+    <form className="searchbox" role="search" onSubmit={(e) => { e.preventDefault(); if (q.trim()) router.push(`/search/?q=${encodeURIComponent(q.trim())}`); }}>
+      <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search places, parties, sports" aria-label="Search" />
+      <button className="btn" type="submit">Search</button>
+    </form>
     <div className="grid6">
       {[['date', 'Date', 'cyan', 3], ['friends', 'Friends', 'violet', 3], ['chill', 'Chill', 'cyan', 2], ['big', 'Go Big', 'pink', 2], ['cheap', 'Cheap', 'lime', 2]].map(([v, t, c, n]) =>
         <Link key={v} className={`tile big ${c}`} style={{ gridColumn: `span ${n}` }} href={`/quick/?v=${v}`}>{t}</Link>)}
@@ -41,6 +52,8 @@ export default function Home() {
       {calm.map(({ o, l }) => <Link className="card" key={o.id} href={`/spot/?id=shop:${o.id}`}><span className="cardtop"><span className="big name">{o.name}</span><Tag l={l} /></span><span className="sub">{CROWD[Math.round(l!.crowd!)]} · {l!.sale}</span></Link>)}</>}
     {next.length > 0 && <><h2>Coming up</h2>
       {next.map((p) => <Link className="card" key={p.id} href={`/spot/?id=party:${p.id}`}><span className="big name">{p.name}</span><span className="sub">{p.date === today ? 'Tonight' : p.date} · {p.city} · {p.music} · sample event</span></Link>)}</>}
+    {sportsSoon.length > 0 && <><h2>Sports and outdoors, next two weeks</h2>
+      {sportsSoon.map((e) => <Link className="card" key={e.id} href={`/sports/#${e.id}`}><span className="big name">{e.name}</span><span className="sub">{e.start <= today0 ? 'On now' : new Date(`${e.start}T12:00:00`).toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric' })} · {e.venue}, {e.city} · {e.kind}</span></Link>)}</>}
     <Link className="ghost" href="/live/">See everything live</Link>
     <h2>Places to try</h2>
     {loading && <p>Loading...</p>}{error && <p role="alert">{error}</p>}

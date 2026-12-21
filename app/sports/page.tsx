@@ -5,6 +5,7 @@ import { useListings, useAdult } from '@/lib/supabase';
 import { AREAS } from '@/lib/planner';
 import { Chips, Row } from '@/lib/ui';
 import { SportArt } from '@/lib/art';
+import { Heart, MapsLink, AddToCal } from '@/lib/saved';
 import { SPORTS, sportsOf } from '@/lib/sports';
 import { SPORT_EVENTS, SPORTS_CHECKED } from '@/lib/sports-events';
 
@@ -41,13 +42,14 @@ export default function Sports() {
     {!events.length && <p>Nothing listed for this filter yet. <Link href="/post/"><u>Post a game or tournament</u></Link>.</p>}
     <div className="fixtures">
       {events.map((e) => { const sp = SPORTS.find((s) => s.id === e.sports[0])!; return (
-        <article key={e.id} className="fixture">
+        <article key={e.id} id={e.id} className="fixture">
           <SportArt sport={e.sports[0]} hue={sp.hue} className="fart" />
           <div className="fbody">
             <span className="big name">{e.name}</span>
             <span className="sub">{range(e)}{e.time ? ` · ${e.time}` : ''} · {e.venue}, {e.city}</span>
             <span className="sub">{e.kind} · {e.who}{e.fee ? ` · ${e.fee}` : ''}</span>
             <span>{e.note}</span>
+            <span className="actions"><Heart k={`s:${e.id}`} name={e.name} /><AddToCal e={{ id: e.id, title: e.name, start: e.start < today ? today : e.start, end: e.end, time: e.time && /\d/.test(e.time) ? e.time : undefined, where: `${e.venue}, ${e.city}`, note: e.note, url: e.url }} /><MapsLink parts={[e.venue.replace(/\s*\(.*\)/, ''), e.city, 'Ontario']} /></span>
             <span className="sub"><a href={e.url} target="_blank" rel="noopener"><u>Details and sign-up</u></a> · via {e.source}</span>
           </div>
         </article>); })}

@@ -132,3 +132,14 @@ img.gthumb{width:64px;height:40px}
 .fart{width:96px;height:100%;min-height:120px;object-fit:cover}
 .fbody{display:grid;gap:4px;padding:10px 10px 10px 0}
 .cat .catart[aria-label*="illustration"]{width:100%}
+.heart,.chipbtn{font:inherit;font-size:13px;font-weight:700;border:2px solid var(--line);background:transparent;color:inherit;padding:0 12px;min-height:44px;line-height:40px;cursor:pointer;text-decoration:none;display:inline-block}
+.heart.on{background:var(--pink,#FF4FA3);color:#0E0B16;border-color:var(--pink,#FF4FA3)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.topbar{display:flex;gap:8px;justify-content:flex-end;align-self:flex-end}
+.topbar .me{align-self:auto}
+.searchbox{display:flex;gap:8px}.searchbox input{flex:1;min-width:0;font:inherit;padding:10px 12px;border:2px solid var(--line);background:transparent;color:inherit}
+.tour{position:fixed;inset:0;z-index:50;background:rgba(14,11,22,.88);display:flex;align-items:center;justify-content:center;padding:18px}
+.tourcard{background:var(--card);border:2px solid var(--line);max-width:380px;width:100%;overflow:hidden}
+.tourcard .tbody{padding:16px;display:grid;gap:10px}.tourcard .tart{width:100%;aspect-ratio:2;display:block}
+.tdots{display:flex;gap:6px}.tdots i{width:8px;height:8px;border-radius:50%;background:var(--line);opacity:.5}.tdots i.on{opacity:1;background:var(--pink,#FF4FA3)}
+.trow{display:flex;justify-content:space-between;align-items:center;gap:8px}

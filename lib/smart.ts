@@ -4,6 +4,7 @@ import { OUTLETS, sampleParties, DEMO, seeded, torontoNow } from './demo';
 import { CROWD, type Live } from './live';
 import { crowdAt, placePulse, CROWD_WORD } from './pulse';
 import { localityOf } from './localities';
+import { SPORT_EVENTS } from './sports-events';
 
 export type Kind = 'food' | 'dessert' | 'activity' | 'outdoor' | 'night' | 'shop' | 'party';
 export type Option = {
@@ -53,7 +54,12 @@ export function buildOptions(listings: Listing[], scores: Record<string, Score>,
     price: 40, priceKnown: false, rail: o.rail, indoor: o.indoor, adult: false, times: TIMES.shop, ...crowdOf(`shop:${o.id}`), rating: null, ratingSample: false, href: `/spot/?id=shop:${o.id}`, talk: true }));
   const parties = sampleParties().filter((p) => p.date === today).map((p): Option => ({ id: `party:${p.id}`, name: p.name, city: p.city, kind: 'party', moods: [p.vibe], goodFor: ['Friends', 'Date', 'Solo'],
     price: p.price, priceKnown: true, indoor: true, adult: true, times: TIMES.party, ...crowdOf(`party:${p.id}`), rating: null, ratingSample: false, href: `/spot/?id=party:${p.id}`, talk: false }));
-  return [...places, ...malls, ...parties];
+  // Real sports events on today: tournaments and free events that run today, and one-off spectator dates.
+  const sports = SPORT_EVENTS.filter((e) => (e.kind === 'Tournament' || e.kind === 'Free') ? e.start <= today && (e.end ?? e.start) >= today : e.kind === 'Watch' && e.start === today)
+    .map((e): Option => { const kind: Kind = e.sports.includes('skating') ? 'outdoor' : 'activity';
+      return { id: `sport:${e.id}`, name: e.name, city: e.city, kind, moods: ['Hype', 'New'], goodFor: ['Friends', 'Family', 'Solo', 'Date'], price: e.kind === 'Free' ? 0 : 20, priceKnown: e.kind === 'Free',
+        indoor: !e.sports.includes('skating') || /indoor/i.test(e.name), adult: false, times: TIMES[kind], crowd: null, crowdSample: false, rating: null, ratingSample: false, href: `/sports/#${e.id}`, talk: false }; });
+  return [...places, ...malls, ...parties, ...sports];
 }
 
 /** Pulls wishes out of a free-text request. Unknown words are ignored. */
